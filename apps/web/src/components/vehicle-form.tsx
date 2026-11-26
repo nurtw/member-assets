@@ -34,7 +34,8 @@ import { ApiError, api, fetcher } from "@/lib/api";
 
 export interface SavedVehicle {
   id: string;
-  status: string;
+  /** Present only for a holder of `vehicle.declare` (VEH-43). */
+  status?: string;
   plateNumberDisplay: string;
 }
 
@@ -79,8 +80,11 @@ export function VehicleForm({
   onSaved,
   offerAddAnother = false,
   extraActions,
+  initialPlate,
 }: {
   mode: "declare" | "record";
+  /** A plate already checked (item 69): the form starts with it filled in. */
+  initialPlate?: string;
   /** The registration flow's applicant — shown, not choosable (Requirement 9.10). */
   fixedMember?: { id: string; label: string };
   defaultOrganisationId?: string;
@@ -89,7 +93,9 @@ export function VehicleForm({
   offerAddAnother?: boolean;
   extraActions?: ReactNode;
 }) {
-  const [plateNumberDisplay, setPlateNumberDisplay] = useState("");
+  const [plateNumberDisplay, setPlateNumberDisplay] = useState(
+    initialPlate ?? "",
+  );
   const [organisationId, setOrganisationId] = useState(
     defaultOrganisationId ?? "",
   );

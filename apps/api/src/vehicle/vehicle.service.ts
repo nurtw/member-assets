@@ -11,6 +11,8 @@ import type {
   DeclareVehicleInput,
   DismissDisputeInput,
   LinkDriverInput,
+  PlateCheckInput,
+  PlateCheckResult,
   RecordVehicleInput,
   SetDeclarationStatusInput,
   UndeclareVehicleInput,
@@ -896,6 +898,63 @@ export class VehicleService {
     input: UpdateVehicleInput,
   ): Promise<VehicleSummary> {
     return this.amend(actor, id, input, 'RECORD');
+  }
+
+  /**
+   * Checks a plate before a vehicle is added (item 69, PRD Requirement 9.10 as
+   * revised by 1.22, VEH-45). Looks at the same standing statuses `record()`
+   * refuses on, so the answer agrees with what saving would do. Says no more
+   * than saving's 409 would, except where the vehicle is the caller's to link:
+   * then its id and plate, and still nothing about its driver, owner, or status.
+   * Read-only apart from its audit event, which never holds the plate.
+   */
+  async checkPlate(
+    actor: ActorContext,
+    input: PlateCheckInput,
+  ): Promise<PlateCheckResult> {
+    const standing = await this.prisma.vehicle.findFirst({
+      where: {
+        plateNumberNormalized: normalizePlateNumber(input.plateNumberDisplay),
+        status: { in: [...RECORD_BLOCKING_STATUSES] },
+      },
+      select: {
+        id: true,
+        plateNumberDisplay: true,
+        declaredByMemberId: true,
+        branch: { select: { id: true, path: true } },
+        unit: { select: { id: true, path: true } },
+      },
+    });
+
+    let result: PlateCheckResult = { onRecord: false };
+    if (standing) {
+      const organisation = standing.unit ?? standing.branch;
+      const linkable =
+        organisation !== null &&
+        standing.declaredByMemberId === null &&
+        (await this.permissions.can(actor.userId, READ, organisation.path)) &&
+        (await this.permissions.can(actor.userId, RECORD, organisation.path));
+      result = {
+        onRecord: true,
+        linkable: linkable
+          ? { id: standing.id, plateNumberDisplay: standing.plateNumberDisplay }
+          : null,
+      };
+    }
+
+    await this.audit.record({
+      action: 'vehicle.plate_check',
+      subjectType: 'vehicle',
+      subjectId: standing?.id ?? null,
+      actorUserId: actor.userId,
+      after: {
+        onRecord: result.onRecord,
+        linkable: result.onRecord ? result.linkable !== null : false,
+      },
+      requestId: actor.requestId,
+      ipAddress: actor.ipAddress,
+    });
+    return result;
   }
 
   /**

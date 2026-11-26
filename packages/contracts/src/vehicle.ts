@@ -301,6 +301,26 @@ export const linkDriverSchema = z.object({
 
 export type LinkDriverInput = z.infer<typeof linkDriverSchema>;
 
+/**
+ * Checks a plate before a vehicle is added (`vehicle.record`, item 69, VEH-45).
+ * Sent as a body, so the plate stays out of URLs and access logs.
+ */
+export const plateCheckSchema = z.object({ plateNumberDisplay });
+
+export type PlateCheckInput = z.infer<typeof plateCheckSchema>;
+
+/**
+ * What a plate check says. A plate on record is `linkable` only where the
+ * caller may record vehicles over it and no driver is linked; even then it
+ * names the vehicle and nothing about who drives or owns it, or its status.
+ */
+export type PlateCheckResult =
+  | { onRecord: false }
+  | {
+      onRecord: true;
+      linkable: { id: string; plateNumberDisplay: string } | null;
+    };
+
 // --- Responses ---------------------------------------------------------------
 
 /**

@@ -1125,6 +1125,20 @@ per-address limits were shared by everyone (19 October 2026).
   area's member counts from an officer who captures in the field and does not oversee
   (`dashboard-counts.tsx`, GOV-25). A release with it needs `db:seed` after `db:deploy`.
 
+### The plate first, while registering (item 69, VEH-45)
+
+- **`POST /vehicles/plate-check`** (`vehicle.record`, the plate in a body) answers
+  `{ onRecord: false }` or `{ onRecord: true, linkable }`. It looks at
+  `RECORD_BLOCKING_STATUSES`, as `record()` does, so it agrees with saving. `linkable`
+  (id and plate only) needs `vehicle.read` and `vehicle.record` over the vehicle and no
+  driver. It never names a driver, an owner, a status, or where an out-of-area vehicle is.
+  Audited as `vehicle.plate_check`, without the plate.
+- **The registration step** (`applications/[id]/vehicles`) shows `PlateCheckStep` before
+  `VehicleForm` in record mode: a new plate opens the form with it filled in, and a
+  linkable one is linked through item 70's route. Its rules are `plateStep`
+  (`lib/plate-check.ts`). The form's 409 explanation stays, for the race between the check
+  and the save.
+
 ### Declaring several vehicles at once (item 63, VEH-38)
 
 - **`POST /vehicles/declare-many`** (`vehicle.declare`, so the super administrator alone,

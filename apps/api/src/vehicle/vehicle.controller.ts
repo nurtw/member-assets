@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -16,6 +17,7 @@ import {
   declareVehicleSchema,
   dismissDisputeSchema,
   linkDriverSchema,
+  plateCheckSchema,
   recordVehicleSchema,
   setDeclarationStatusSchema,
   undeclareVehicleSchema,
@@ -25,6 +27,7 @@ import {
   type DeclareVehicleInput,
   type DismissDisputeInput,
   type LinkDriverInput,
+  type PlateCheckInput,
   type RecordVehicleInput,
   type SetDeclarationStatusInput,
   type UndeclareVehicleInput,
@@ -168,6 +171,28 @@ export class VehicleController {
   ) {
     const actor = this.actor(request);
     return { vehicle: await this.vehicles.record(actor, body) };
+  }
+
+  @RequirePermission('vehicle.record')
+  @Post('plate-check')
+  @HttpCode(200)
+  @Documented({
+    summary: 'Check a plate before adding a vehicle.',
+    description:
+      'Item 69 (VEH-45, PRD Requirement 9.10 as revised by 1.22). Says whether the plate already ' +
+      'has a standing record, as `POST /vehicles/record` would find. Where it does, and the ' +
+      'vehicle is within the caller’s area with no driver linked, `linkable` names it so the ' +
+      'member being registered can be linked (`POST /vehicles/:id/driver`). It never says who ' +
+      'drives or owns a vehicle, where one outside the caller’s area is, or a status. Sent as a ' +
+      'body so the plate stays out of URLs. Read-only apart from its audit event.',
+    body: plateCheckSchema,
+  })
+  async checkPlate(
+    @Req() request: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(plateCheckSchema)) body: PlateCheckInput,
+  ) {
+    const actor = this.actor(request);
+    return { check: await this.vehicles.checkPlate(actor, body) };
   }
 
   @RequirePermission('vehicle.declare')

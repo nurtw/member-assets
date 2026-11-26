@@ -4,8 +4,10 @@ import type { ApplicationDetail } from "@nurtw/contracts";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import useSWR from "swr";
 
+import { PlateCheckStep } from "@/components/plate-check-step";
 import { StickerPromptDialog } from "@/components/sticker-prompt";
 import {
   Button,
@@ -38,6 +40,9 @@ export default function ApplicantVehiclesPage() {
   const [saved, setSaved] = useState<SavedVehicle[]>([]);
   // Item 35 (VEH-30): finishing ends on a prompt to assign the sticker.
   const [justSaved, setJustSaved] = useState<SavedVehicle | null>(null);
+  // Item 69 (VEH-45): the plate is checked before the details. `null` until a
+  // plate not on record has been checked; then the form opens with it.
+  const [checkedPlate, setCheckedPlate] = useState<string | null>(null);
 
   const { data, error, isLoading } = useSWR<{ application: ApplicationDetail }>(
     `/applications/${params.id}`,
@@ -87,7 +92,11 @@ export default function ApplicantVehiclesPage() {
         meta="Registration · Step 2 of 2"
         description={`Application ${application.applicationNumber} is saved${
           member.status === "PENDING" ? " and awaiting approval" : ""
-        }. Add the vehicle this member drives, or skip this step if they have none. A vehicle added here goes on record; it is declared separately.`}
+        }. Add the vehicle this member drives, or skip this step if they have none. ${
+          mode === "record"
+            ? "Start with the plate: a vehicle already on record is linked, not added again. "
+            : ""
+        }A vehicle added here goes on record; it is declared separately.`}
       />
 
       {saved.length > 0 ? (
@@ -112,16 +121,43 @@ export default function ApplicantVehiclesPage() {
         </div>
       ) : null}
 
+      {mode === "record" && checkedPlate === null ? (
+        <>
+          <PlateCheckStep
+            member={{ id: member.id, label: memberLabel }}
+            onNew={setCheckedPlate}
+            onLinked={(vehicle) => {
+              // Linked, not added: listed with what has been added, and the step
+              // is ready for another plate.
+              setSaved((current) => [...current, vehicle]);
+              toast.success(
+                `${memberLabel} is linked to ${vehicle.plateNumberDisplay}`,
+              );
+            }}
+          />
+          <div className="flex flex-wrap gap-3">
+            <Link href={applicationHref}>
+              <Button type="button" variant="secondary">
+                {saved.length > 0 ? "Finish" : "Skip — no vehicle"}
+              </Button>
+            </Link>
+          </div>
+        </>
+      ) : (
       <VehicleForm
+        key={checkedPlate ?? "declare"}
         mode={mode}
+        initialPlate={checkedPlate ?? undefined}
         fixedMember={{ id: member.id, label: memberLabel }}
         defaultOrganisationId={defaultOrganisationId}
         offerAddAnother
         onSaved={(vehicle, addAnother) => {
           if (addAnother) {
-            // The form clears itself for the next vehicle, keeping the branch
-            // and route type; the list above keeps what has been added.
+            // The list above keeps what has been added. Recording goes back to
+            // the plate check; declaring clears the form, keeping the branch
+            // and route type.
             setSaved((current) => [...current, vehicle]);
+            setCheckedPlate(null);
             return;
           }
           if (holds("sticker.attach")) {
@@ -131,13 +167,25 @@ export default function ApplicantVehiclesPage() {
           router.push(applicationHref);
         }}
         extraActions={
-          <Link href={applicationHref}>
-            <Button type="button" variant="secondary">
-              {saved.length > 0 ? "Finish" : "Skip — no vehicle"}
-            </Button>
-          </Link>
+          <>
+            {mode === "record" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setCheckedPlate(null)}
+              >
+                Check another plate
+              </Button>
+            ) : null}
+            <Link href={applicationHref}>
+              <Button type="button" variant="secondary">
+                {saved.length > 0 ? "Finish" : "Skip — no vehicle"}
+              </Button>
+            </Link>
+          </>
         }
       />
+      )}
 
       {justSaved ? (
         <StickerPromptDialog

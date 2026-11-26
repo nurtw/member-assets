@@ -39,8 +39,12 @@ The linking act itself (item 70). Plate checks on `/vehicles/new` outside regist
 (add later if the owner asks).
 
 ## Definition of done
-- [ ] A plate on record is reported before the details are entered.
-- [ ] The answer never names a driver or owner, and offers linking only in scope with no driver.
-- [ ] A new plate saves as it does today.
-- [ ] e2e, web, typecheck, lint pass; `openapi.json` regenerated.
-- [ ] VEH-45 answered, or the owner has accepted the recommendation.
+- [x] A plate on record is reported before the details are entered.
+- [x] The answer never names a driver or owner, and offers linking only in scope with no driver.
+- [x] A new plate saves as it does today.
+- [x] e2e, web, typecheck, lint pass; `openapi.json` regenerated.
+- [x] VEH-45 answered, or the owner has accepted the recommendation.
+
+Built 26 November 2026. Not rate-limited: no internal lookup is, and this one is
+read-only and audited. `linkable` also needs `vehicle.read` over the vehicle, since the
+link route loads it under that. "Save and add another" returns to the plate check.

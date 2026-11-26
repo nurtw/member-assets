@@ -1653,6 +1653,65 @@ describe('Vehicle declaration (e2e)', () => {
       expect(statuses).toEqual([201, 409]);
     });
 
+    describe('checking a plate first (item 69, VEH-45)', () => {
+      const check = (who: string, plateNumberDisplay: string) =>
+        request(server)
+          .post('/api/v1/vehicles/plate-check')
+          .set('Cookie', cookies[who]!)
+          .send({ plateNumberDisplay });
+
+      it('says a new plate is not on record', async () => {
+        const response = await check('enumerator', plate('PC1')).expect(200);
+        expect(response.body.check).toEqual({ onRecord: false });
+      });
+
+      it('offers a vehicle in the area with no driver, and says nothing else about it', async () => {
+        const vehicle = await vehicleIn('PC2');
+        // Typed as an officer might: lower case, no dash.
+        const response = await check('enumerator', 'e2ev pc2').expect(200);
+        expect(response.body.check).toEqual({
+          onRecord: true,
+          linkable: { id: vehicle.id, plateNumberDisplay: plate('PC2') },
+        });
+      });
+
+      it('does not offer a vehicle that has a driver', async () => {
+        await vehicleIn('PC3', { declaredByMemberId: fixture.memberId });
+        const response = await check('enumerator', plate('PC3')).expect(200);
+        expect(response.body.check).toEqual({ onRecord: true, linkable: null });
+        expect(JSON.stringify(response.body)).not.toContain(fixture.memberId);
+      });
+
+      it('does not offer or locate a vehicle outside the area', async () => {
+        await prisma.vehicle.create({
+          data: {
+            plateNumberNormalized: 'E2EVPC4',
+            plateNumberDisplay: plate('PC4'),
+            branchId: fixture.branchBId,
+            status: 'ON_RECORD',
+            isLegacyImport: true,
+          },
+        });
+        const response = await check('enumerator', plate('PC4')).expect(200);
+        expect(response.body.check).toEqual({ onRecord: true, linkable: null });
+      });
+
+      it('refuses an officer who does not record vehicles', async () => {
+        await check('reader', plate('PC5')).expect(403);
+      });
+
+      it('audits the check without the plate', async () => {
+        const vehicle = await vehicleIn('PC6');
+        await check('enumerator', plate('PC6')).expect(200);
+        const events = await prisma.auditEvent.findMany({
+          where: { subjectId: vehicle.id, action: 'vehicle.plate_check' },
+        });
+        expect(events).toHaveLength(1);
+        expect(events[0]!.afterValue).toEqual({ onRecord: true, linkable: true });
+        expect(JSON.stringify(events)).not.toContain('PC6');
+      });
+    });
+
     it('leaves changing a driver to an administrator', async () => {
       const vehicle = await vehicleIn('DL8', {
         declaredByMemberId: fixture.memberId,
