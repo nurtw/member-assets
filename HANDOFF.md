@@ -8,8 +8,7 @@ control, docs, plans, commits, and fixtures; the previous operator is never name
 
 ## Status
 
-Items 69 to 72 are pushed and live. Item 72 (`plans/72-executive-dashboard.md`) is
-built and verified locally; check `git log origin/main` for whether it has been pushed.
+Items 69 to 72 are pushed and live, and Neon is seeded for them.
 
 ## Active roadmap item
 
