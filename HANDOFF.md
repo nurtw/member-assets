@@ -8,7 +8,7 @@ control, docs, plans, commits, and fixtures; the previous operator is never name
 
 ## Status
 
-Items 69, 70, and 71 are pushed and live. Item 72 (`plans/72-executive-dashboard.md`) is
+Items 69 to 72 are pushed and live. Item 72 (`plans/72-executive-dashboard.md`) is
 built and verified locally; check `git log origin/main` for whether it has been pushed.
 
 ## Active roadmap item
@@ -30,9 +30,9 @@ None in progress. Items 58 to 72 are done. Nothing further is planned.
 - Item 72 verified: domain, contracts, web 137; typecheck and lint (api, web); aggregate
   e2e 16 of 16 (the dashboard equals the Ministry's answers); openapi 15 of 15. Not yet
   looked at in a browser. The full e2e suite was not rerun.
-- **Item 72 adds the permission `report.executive`.** Once deployed, Neon needs `db:seed`
-  (no migration), on a go-ahead. Then the super administrator grants it to the Chairman's
-  account.
+- **Item 72 is live** (`2a109c9`, deployed on DigitalOcean), and `db:seed` ran on Neon on
+  26 November: `report.executive` exists, held by the super administrator's role. Still to
+  do, by the super administrator: an officer account for the Chairman, granted it.
 - The local database was seeded directly (`node --experimental-strip-types
   prisma/seed.ts` with only the local `DATABASE_URL`), which never reads `.env`.
 - Run e2e suites one at a time, with the local `DATABASE_URL` exported.
