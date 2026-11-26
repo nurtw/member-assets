@@ -78,6 +78,29 @@ export interface AggregateVehicleResponse {
   verified_at: string;
 }
 
+/** A total below the floor reads `SUPPRESSED`, as the Ministry's answer would. */
+export type ExecutiveCount = number | 'SUPPRESSED';
+
+/**
+ * `GET /reports/executive` (item 72, `QUESTIONS.md` GOV-27, PRD Requirement 13.9):
+ * the Chairman's dashboard, exactly the figures the Ministry of Transport is given.
+ * `total` is the grand total, exact, as `GET /aggregates/vehicles/total` answers;
+ * every breakdown is a filtered total, suppressed and rounded as
+ * `GET /aggregates/vehicles` answers it. Counts only: no vehicle, no member, and
+ * nothing said of declaring (Requirement 12.7).
+ */
+export interface ExecutiveFigures {
+  total: number;
+  byZone: { id: string; name: string; count: ExecutiveCount }[];
+  byCategory: { code: string; label: string; count: ExecutiveCount }[];
+  /** The last four quarters, oldest first, each counted as at its end. */
+  byQuarter: { period: string; count: ExecutiveCount }[];
+  roundedToNearest: number;
+  statement: string;
+  limitation: string;
+  countedAt: string;
+}
+
 /**
  * `GET /metadata/organisation` — what an organisation needs to name a filter
  * and read a response (proposal §12.2, `organization:metadata:read`). The

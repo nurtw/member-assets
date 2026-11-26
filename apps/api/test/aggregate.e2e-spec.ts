@@ -8,6 +8,7 @@ import request from 'supertest';
 
 import { AppModule } from './../src/app.module.js';
 import { generateApiToken } from './../src/api-client/api-token.js';
+import { hashPassword } from './../src/auth/password-hashing.js';
 import { AllExceptionsFilter } from './../src/common/all-exceptions.filter.js';
 
 /**
@@ -400,6 +401,90 @@ describe('Vehicle totals (e2e)', () => {
     });
   });
 
+  describe('the executive dashboard (item 72, GOV-27)', () => {
+    const PASSWORD = 'e2e-fixture-password-1';
+    const cookies: Record<string, string> = {};
+
+    beforeAll(async () => {
+      for (const who of ['chairman', 'plain']) {
+        const user = await prisma.user.create({
+          data: {
+            email: `${who}.${TAG}@nurtw.test`,
+            fullName: `${who} fixture`,
+            passwordHash: await hashPassword(PASSWORD),
+          },
+        });
+        ids[`user:${who}`] = user.id;
+        const code = who === 'chairman' ? 'report.executive' : 'report.read';
+        const permission = await prisma.permission.findUniqueOrThrow({
+          where: { code },
+        });
+        await prisma.userPermissionGrant.create({
+          data: {
+            userId: user.id,
+            permissionId: permission.id,
+            organisationId: ids.council!,
+            grantedByUserId: user.id,
+            reason: 'e2e fixture',
+          },
+        });
+        const response = await request(server)
+          .post('/api/v1/auth/login')
+          .send({ email: `${who}.${TAG}@nurtw.test`, password: PASSWORD })
+          .expect(200);
+        const raw = response.headers['set-cookie'];
+        cookies[who] = (Array.isArray(raw) ? raw[0]! : raw!).split(';')[0]!;
+      }
+    });
+
+    const dashboard = (who: string) =>
+      request(server)
+        .get('/api/v1/reports/executive')
+        .set('Cookie', cookies[who]!)
+        .set('X-Request-ID', `${TAG}-${randomUUID()}`);
+
+    it('gives exactly the figures the Ministry is given', async () => {
+      const response = await dashboard('chairman').expect(200);
+      const figures = response.body.figures;
+      answers.push(response.text);
+
+      expect(figures.total).toBe(
+        count(await get('aggregates/vehicles/total', 'totalOnly')),
+      );
+      const zone = figures.byZone.find(
+        (row: { id: string }) => row.id === ids.zone,
+      );
+      expect(zone.count).toBe(count(await filtered({ zone_id: ids.zone })));
+      for (const code of categories) {
+        const row = figures.byCategory.find(
+          (entry: { code: string }) => entry.code === code,
+        );
+        expect(row.count).toBe(count(await filtered({ vehicle_category: code })));
+      }
+      expect(figures.byQuarter).toHaveLength(4);
+      for (const row of figures.byQuarter) {
+        expect(row.count).toBe(count(await filtered({ period: row.period })));
+      }
+      expect(figures.roundedToNearest).toBe(10);
+    });
+
+    it('is audited against the officer, with the exact counts', async () => {
+      const events = await prisma.auditEvent.findMany({
+        where: {
+          action: 'aggregate.executive.view',
+          actorUserId: ids['user:chairman'],
+        },
+      });
+      expect(events.length).toBeGreaterThan(0);
+      expect(events[0]!.afterValue).toMatchObject({ channel: 'INTERNAL' });
+    });
+
+    it('is for a holder of report.executive alone', async () => {
+      await dashboard('plain').expect(403);
+      await request(server).get('/api/v1/reports/executive').expect(401);
+    });
+  });
+
   describe('every answer', () => {
     it('is logged and audited against the organisation, never as a check', async () => {
       const log = await prisma.apiRequestLog.findMany({
@@ -443,9 +528,25 @@ describe('Vehicle totals (e2e)', () => {
         ],
       },
     });
-    await prisma.auditEvent.deleteMany({
-      where: { requestId: { startsWith: TAG } },
+    // Item 72's officers, their grants, sessions, and audit events.
+    const users = await prisma.user.findMany({
+      where: { email: { contains: TAG } },
+      select: { id: true },
     });
+    const userIds = users.map((user) => user.id);
+    await prisma.auditEvent.deleteMany({
+      where: {
+        OR: [
+          { requestId: { startsWith: TAG } },
+          { actorUserId: { in: userIds } },
+        ],
+      },
+    });
+    await prisma.userPermissionGrant.deleteMany({
+      where: { userId: { in: userIds } },
+    });
+    await prisma.userSession.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await prisma.apiClient.deleteMany({ where: { id: { in: clientIds } } });
     await prisma.rateLimitProfile.deleteMany({ where: { code: LIMITS_CODE } });
     await prisma.sticker.deleteMany({

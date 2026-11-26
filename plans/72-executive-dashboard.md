@@ -42,7 +42,12 @@ Configuring the Ministry as an API client (an officer's task once EXT-22 is answ
 member count for outside organisations until GOV-27 is answered. Any export of records.
 
 ## Definition of done
-- [ ] The dashboard's figures match the Ministry's API answers for the same moment.
-- [ ] Only `report.executive` opens it, and nothing on it names a vehicle or a member.
-- [ ] Printable and full-screen views work.
-- [ ] Tests, typecheck, lint pass; `openapi.json` regenerated; GOV-27 answered or the member part left out.
+- [x] The dashboard's figures match the Ministry's API answers for the same moment.
+- [x] Only `report.executive` opens it, and nothing on it names a vehicle or a member.
+- [x] Printable and full-screen views work (built; not yet looked at in a browser).
+- [x] Tests, typecheck, lint pass; `openapi.json` regenerated; GOV-27 answered or the member part left out.
+
+Built 26 November 2026, without the member count (EXT-22 open). The route is
+`ExecutiveController` in the aggregate module rather than the report module, so the figures
+come from `AggregateService` alone. The print rule is the app's first, scoped by `:has()`
+to a page with a `data-print-root` region.

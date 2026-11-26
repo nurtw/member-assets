@@ -144,6 +144,13 @@ export const OFFICER_NAVIGATION: readonly NavGroup[] = [
         icon: "usage",
         permissions: ["report.read"],
       },
+      {
+        // Item 72 (GOV-27): the Chairman's, the Ministry of Transport's figures.
+        href: "/executive",
+        label: "Executive dashboard",
+        icon: "overview",
+        permissions: ["report.executive"],
+      },
     ],
   },
   {
@@ -276,6 +283,7 @@ export const OFFICER_LANDING_ORDER: readonly string[] = [
   "/vehicles/added",
   "/vehicles/onboarded",
   "/reports/onboarding",
+  "/executive",
   "/stickers/stock",
   "/members",
   "/settings/fees",

@@ -130,6 +130,27 @@ export function periodCountedAt(period: ReportingPeriod, now: Date): Date {
   return last < now ? last : now;
 }
 
+/**
+ * The labels of the `count` most recent quarters in Lagos, oldest first, the
+ * current one last (item 72's executive dashboard). Each has begun, so each
+ * is a period a caller may ask for.
+ */
+export function recentQuarters(now: Date, count: number): string[] {
+  const lagos = new Date(now.getTime() + LAGOS_OFFSET_MS);
+  let year = lagos.getUTCFullYear();
+  let quarter = Math.floor(lagos.getUTCMonth() / 3) + 1;
+  const labels: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    labels.unshift(`${year}-Q${quarter}`);
+    quarter -= 1;
+    if (quarter === 0) {
+      quarter = 4;
+      year -= 1;
+    }
+  }
+  return labels;
+}
+
 // --- What a total may say ------------------------------------------------------------
 
 export const SUPPRESSED = 'SUPPRESSED' as const;

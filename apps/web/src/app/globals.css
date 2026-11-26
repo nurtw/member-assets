@@ -712,6 +712,32 @@
   }
 }
 
+/*
+ * Printing one region of a page (item 72, the executive dashboard). Only a page
+ * that marks a region with data-print-root is affected: that region alone is
+ * printed, without the sidebar or the header around it.
+ */
+@media print {
+  body:has([data-print-root]) * {
+    visibility: hidden;
+  }
+
+  body:has([data-print-root]) [data-print-root],
+  body:has([data-print-root]) [data-print-root] * {
+    visibility: visible;
+  }
+
+  body:has([data-print-root]) [data-print-root] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+
+  [data-print-hide] {
+    display: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

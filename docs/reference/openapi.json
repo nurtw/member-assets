@@ -22283,6 +22283,129 @@
         }
       }
     },
+    "/api/v1/reports/executive": {
+      "get": {
+        "summary": "The executive dashboard: the vehicle totals given to the Ministry.",
+        "description": "Item 72 (GOV-27, PRD Requirement 13.9). The grand total, exact, and totals by zone, by vehicle category, and for each of the last four quarters, each suppressed and rounded exactly as `GET /aggregates/vehicles` answers it, so the Chairman’s figures and the Ministry of Transport’s agree. Counts only: no vehicle, no member, and nothing said of declaring. Audited with the exact counts.\n\n**Permission required:** `report.executive`.",
+        "operationId": "ExecutiveController_figures",
+        "tags": [
+          "Executive"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response."
+          },
+          "401": {
+            "description": "No valid session cookie was presented.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Deliberately uninformative. Correlate the requestId with the server log for detail."
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "array",
+                          "description": "Field-level validation failures. Present only on a rejected request body, and describing only the request the caller sent.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session does not hold report.executive in the relevant scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Deliberately uninformative. Correlate the requestId with the server log for detail."
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "array",
+                          "description": "Field-level validation failures. Present only on a rejected request body, and describing only the request the caller sent.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reports/member-counts": {
       "get": {
         "summary": "Counts of members, for the dashboard.",
@@ -26293,7 +26416,7 @@
                   },
                   "permissions": {
                     "minItems": 1,
-                    "maxItems": 58,
+                    "maxItems": 59,
                     "type": "array",
                     "items": {
                       "type": "string"
@@ -27261,7 +27384,7 @@
                   },
                   "permissions": {
                     "minItems": 1,
-                    "maxItems": 58,
+                    "maxItems": 59,
                     "type": "array",
                     "items": {
                       "type": "string"

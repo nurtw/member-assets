@@ -8,6 +8,7 @@ import {
   OrganisationMetadataController,
 } from './aggregate.controller.js';
 import { AggregateService } from './aggregate.service.js';
+import { ExecutiveController } from './executive.controller.js';
 
 /**
  * PRD §19 module — aggregate (ARCHITECTURE.md §4 — item 14). Vehicle totals
@@ -19,7 +20,12 @@ import { AggregateService } from './aggregate.service.js';
  */
 @Module({
   imports: [AuditModule, ApiClientModule, RateLimitModule],
-  controllers: [AggregateController, OrganisationMetadataController],
+  controllers: [
+    AggregateController,
+    OrganisationMetadataController,
+    // Item 72: the Chairman's dashboard, an officer's route over the same figures.
+    ExecutiveController,
+  ],
   providers: [AggregateService],
 })
 export class AggregateModule {}

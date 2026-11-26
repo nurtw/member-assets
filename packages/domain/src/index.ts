@@ -451,6 +451,7 @@ export {
   isCountedAt,
   parseReportingPeriod,
   periodCountedAt,
+  recentQuarters,
   roundToNearest,
   type CountableVehicle,
   type FilteredTotal,

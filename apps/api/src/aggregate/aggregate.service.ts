@@ -4,6 +4,7 @@ import {
   type AggregateFiltersApplied,
   type AggregateVehicleQuery,
   type AggregateVehicleResponse,
+  type ExecutiveFigures,
   type OrganisationMetadataResponse,
 } from '@nurtw/contracts';
 import {
@@ -14,6 +15,7 @@ import {
   hasPeriodBegun,
   parseReportingPeriod,
   periodCountedAt,
+  recentQuarters,
 } from '@nurtw/domain';
 import type { Prisma } from '@prisma/client';
 
@@ -187,6 +189,108 @@ export class AggregateService {
       },
       outcome: { resultClass: 'METADATA', identifierScheme: null },
     };
+  }
+
+  /**
+   * The executive dashboard (item 72, `QUESTIONS.md` GOV-27, PRD Requirement
+   * 13.9): exactly what the Ministry of Transport is given. The grand total is
+   * `grandTotal`'s count, exact. Each breakdown is the total `filtered` would
+   * answer for that zone, category, or quarter: the same count, floor, rounding,
+   * and suppression, from this one service, so the Chairman's figures and the
+   * Ministry's cannot drift apart. Audited with the exact counts beside the
+   * answers, as the external totals are.
+   */
+  async executive(
+    actor: { userId: string; requestId: string | null; ipAddress: string | null },
+    now: Date = new Date(),
+  ): Promise<ExecutiveFigures> {
+    const [zones, categories, floor, base] = await Promise.all([
+      this.prisma.organisation.findMany({
+        where: { level: 'ZONE', isActive: true },
+        select: { id: true, name: true, path: true },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.vehicleCategory.findMany({
+        where: { isActive: true },
+        select: { id: true, code: true, label: true },
+        orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
+      }),
+      this.settings.getPositiveInteger(
+        AGGREGATE_SUPPRESSION_FLOOR,
+        DEFAULT_AGGREGATE_SUPPRESSION_FLOOR,
+      ),
+      this.settings.getPositiveInteger(
+        AGGREGATE_ROUNDING_BASE,
+        DEFAULT_ROUNDING_BASE,
+      ),
+    ]);
+    const quarters = recentQuarters(now, 4).map((label) => {
+      // Each label is a quarter that has begun, so it parses and may be asked for.
+      const period = parseReportingPeriod(label)!;
+      return { label, countedAt: periodCountedAt(period, now) };
+    });
+
+    const [total, zoneCounts, categoryCounts, quarterCounts] = await Promise.all([
+      this.countAt(now, {}),
+      Promise.all(zones.map((zone) => this.countAt(now, { zonePath: zone.path }))),
+      Promise.all(
+        categories.map((category) =>
+          this.countAt(now, { categoryId: category.id }),
+        ),
+      ),
+      Promise.all(quarters.map((quarter) => this.countAt(quarter.countedAt, {}))),
+    ]);
+    const answer = (count: number) => filteredTotal(count, floor, base);
+
+    const figures: ExecutiveFigures = {
+      total,
+      byZone: zones.map((zone, index) => ({
+        id: zone.id,
+        name: zone.name,
+        count: answer(zoneCounts[index]!),
+      })),
+      byCategory: categories.map((category, index) => ({
+        code: category.code,
+        label: category.label,
+        count: answer(categoryCounts[index]!),
+      })),
+      byQuarter: quarters.map((quarter, index) => ({
+        period: quarter.label,
+        count: answer(quarterCounts[index]!),
+      })),
+      roundedToNearest: base,
+      statement: AGGREGATE_STATEMENT,
+      limitation: AGGREGATE_LIMITATION,
+      countedAt: now.toISOString(),
+    };
+
+    await this.audit.record({
+      action: 'aggregate.executive.view',
+      subjectType: 'aggregate',
+      actorUserId: actor.userId,
+      requestId: actor.requestId,
+      ipAddress: actor.ipAddress,
+      after: {
+        channel: 'INTERNAL',
+        countedAt: figures.countedAt,
+        total,
+        zones: zones.map((zone, index) => ({
+          id: zone.id,
+          count: zoneCounts[index]!,
+        })),
+        categories: categories.map((category, index) => ({
+          code: category.code,
+          count: categoryCounts[index]!,
+        })),
+        quarters: quarters.map((quarter, index) => ({
+          period: quarter.label,
+          count: quarterCounts[index]!,
+        })),
+        floor,
+        roundedToNearest: base,
+      },
+    });
+    return figures;
   }
 
   /**

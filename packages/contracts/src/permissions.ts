@@ -208,6 +208,12 @@ export const PERMISSIONS = [
     code: 'report.read',
     description: 'View operational reports and dashboards',
   },
+  {
+    // Item 72 (GOV-27): the Chairman's dashboard, the Ministry of Transport's
+    // figures and nothing else. Held by the super administrator, and granted.
+    code: 'report.executive',
+    description: 'View the executive dashboard: the vehicle totals given to the Ministry',
+  },
 
   // Audit and security ----------------------------------------------------------
   { code: 'audit.read', description: 'Read the audit trail' },

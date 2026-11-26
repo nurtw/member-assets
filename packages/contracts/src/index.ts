@@ -139,6 +139,8 @@ export {
   type AggregateFiltersApplied,
   type AggregateVehicleQuery,
   type AggregateVehicleResponse,
+  type ExecutiveCount,
+  type ExecutiveFigures,
   type OrganisationMetadataResponse,
 } from './aggregate.js';
 

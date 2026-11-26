@@ -7,6 +7,7 @@ import {
   isCountedAt,
   parseReportingPeriod,
   periodCountedAt,
+  recentQuarters,
   roundToNearest,
   type CountableVehicle,
 } from './totals.js';
@@ -138,6 +139,37 @@ describe('reporting periods', () => {
     expect(hasPeriodBegun(parseReportingPeriod('2026-10')!, NOW)).toBe(true);
     expect(hasPeriodBegun(parseReportingPeriod('2026-11')!, NOW)).toBe(false);
     expect(hasPeriodBegun(parseReportingPeriod('2027')!, NOW)).toBe(false);
+  });
+});
+
+describe('recent quarters (item 72)', () => {
+  it('ends with the current quarter, oldest first', () => {
+    expect(recentQuarters(at('2026-11-26T12:00:00Z'), 4)).toEqual([
+      '2026-Q1',
+      '2026-Q2',
+      '2026-Q3',
+      '2026-Q4',
+    ]);
+  });
+
+  it('crosses into the year before', () => {
+    expect(recentQuarters(at('2026-02-10T12:00:00Z'), 3)).toEqual([
+      '2025-Q3',
+      '2025-Q4',
+      '2026-Q1',
+    ]);
+  });
+
+  it('reads the quarter in Lagos, an hour ahead of UTC', () => {
+    // 23:30 UTC on 31 March is 00:30 on 1 April in Lagos.
+    expect(recentQuarters(at('2026-03-31T23:30:00Z'), 1)).toEqual(['2026-Q2']);
+  });
+
+  it('names only quarters that have begun', () => {
+    const now = at('2026-11-26T12:00:00Z');
+    for (const label of recentQuarters(now, 4)) {
+      expect(hasPeriodBegun(parseReportingPeriod(label)!, now)).toBe(true);
+    }
   });
 });
 

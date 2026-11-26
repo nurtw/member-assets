@@ -1154,6 +1154,26 @@ per-address limits were shared by everyone (19 October 2026).
   `lib/bulk-declare.ts`. A driver is linked or changed on the vehicle's own page (its
   Manage tab), never in the list.
 
+### The executive dashboard (item 72, GOV-27)
+
+- **`GET /reports/executive`** (`report.executive`) is the Chairman's: exactly the vehicle
+  figures the Ministry of Transport is given. It lives in the aggregate module
+  (`executive.controller.ts`), and `AggregateService.executive` reuses `countAt`, the
+  floor, the rounding base, and `filteredTotal`. Never count it anywhere else, or the
+  Chairman's slides and the Ministry's screen will disagree. `aggregate.e2e-spec.ts`
+  compares the two.
+- **The total is exact; every breakdown (zone, vehicle type, the last four quarters by
+  `recentQuarters`) is suppressed and rounded** as `GET /aggregates/vehicles` answers it.
+  Counts only, nothing of declaring. Audited as `aggregate.executive.view`, with the exact
+  counts.
+- **`report.executive` is in no role but the super administrator's**, and is granted. A
+  release adding it needs `db:seed` after `db:deploy`.
+- **No member count yet.** Whether the Ministry sees one waits on its letter (`QUESTIONS.md`
+  EXT-22); if it does, it is one Union-wide total of active members, here and for the
+  Ministry alike.
+- **`/executive`** has Present (full screen) and Print. Print uses the one print rule in
+  `globals.css`: a page that marks a region `data-print-root` prints that region alone.
+
 ### Declaring several vehicles at once (item 63, VEH-38)
 
 - **`POST /vehicles/declare-many`** (`vehicle.declare`, so the super administrator alone,

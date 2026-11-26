@@ -98,8 +98,8 @@ Each item is independently completable and independently testable. Status values
 | 68 | onboarded-dashboards | §9 Requirement 9.14 (rev. 1.21); GOV-26; amends items 66 and 67 | done (21 Nov) | [plan](plans/68-onboarded-dashboards.md) |
 | 69 | plate-check-first | §9 Requirement 9.10 (rev. 1.22); VEH-45 | done (26 Nov; pushed) | [plan](plans/69-plate-check-first.md) |
 | 70 | enumerator-links-driver | §9 Requirement 9.11 (rev. 1.22), §16; VEH-46; amends VEH-40 | done (26 Nov; pushed; Neon seeded) | [plan](plans/70-enumerator-links-driver.md) |
-| 71 | onboarded-vehicles-list | §9 Requirement 9.15 (rev. 1.22); VEH-47; amends GOV-21 for the list | done (26 Nov; not pushed) | [plan](plans/71-onboarded-vehicles-list.md) |
-| 72 | executive-dashboard | §13 Requirement 13.9 (rev. 1.22); GOV-27; member count waits on EXT-22 | planned | [plan](plans/72-executive-dashboard.md) |
+| 71 | onboarded-vehicles-list | §9 Requirement 9.15 (rev. 1.22); VEH-47; amends GOV-21 for the list | done (26 Nov; pushed) | [plan](plans/71-onboarded-vehicles-list.md) |
+| 72 | executive-dashboard | §13 Requirement 13.9 (rev. 1.22); GOV-27; member count waits on EXT-22 | done (26 Nov, vehicle figures; not pushed; `db:seed` on Neon on a go-ahead) | [plan](plans/72-executive-dashboard.md) |
 
 ### Item summaries
 
