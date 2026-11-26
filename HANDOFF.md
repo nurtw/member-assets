@@ -8,7 +8,7 @@ control, docs, plans, commits, and fixtures; the previous operator is never name
 
 ## Status
 
-Item 70 (`plans/70-enumerator-links-driver.md`) is **built and verified, not committed**.
+Item 70 (`plans/70-enumerator-links-driver.md`) is **built, verified, and committed** (`6992677`).
 The owner accepted the recommendations on VEH-45, VEH-46, VEH-47, and GOV-27
 (PRD revision 1.22). Items 69, 71, and 72 are planned.
 
@@ -37,8 +37,9 @@ then 72.
 - Verified: domain 573, contracts 162, web 125; typecheck and lint for api and web;
   e2e vehicle suite 83 of 83 and openapi suite 15 of 15 on the local database. The full e2e
   suite was not rerun.
-- **Neon needs `db:deploy` then `db:seed` once deployed**, so the enumerator role gains
-  `member.read`. There is no migration. Run it only on a go-ahead.
+- **Neon: `db:deploy` (nothing pending) and `db:seed` ran on 26 November** on the owner's
+  go-ahead. The enumerator role there holds `member.read`. The code is committed as
+  `6992677`; until it is deployed, the live Home shows enumerators their area's member counts.
 - Run e2e and `docs:openapi` with `DATABASE_URL` exported for the local database (root
   `.env.example`), plus `NODE_ENV=test` for `docs:openapi`.
 
