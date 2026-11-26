@@ -121,6 +121,13 @@ export const OFFICER_NAVIGATION: readonly NavGroup[] = [
         permissions: ["vehicle.read"],
       },
       {
+        // Item 71 (VEH-47): the super administrator's, to declare and link drivers.
+        href: "/vehicles/onboarded",
+        label: "Onboarded vehicles",
+        icon: "vehicles",
+        permissions: ["vehicle.declare"],
+      },
+      {
         href: "/stickers/stock",
         label: "Sticker stock",
         icon: "stickers",
@@ -267,6 +274,7 @@ export const OFFICER_LANDING_ORDER: readonly string[] = [
   "/cards",
   "/vehicles",
   "/vehicles/added",
+  "/vehicles/onboarded",
   "/reports/onboarding",
   "/stickers/stock",
   "/members",

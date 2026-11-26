@@ -1139,6 +1139,21 @@ per-address limits were shared by everyone (19 October 2026).
   (`lib/plate-check.ts`). The form's 409 explanation stays, for the race between the check
   and the save.
 
+### The onboarded vehicles (item 71, VEH-47)
+
+- **`GET /reports/onboarded-vehicles`** (`vehicle.declare`, so the super administrator
+  alone) lists every vehicle with a sticker attached, within the caller's
+  `vehicle.declare` scope. Filters: `q`, `vehicle` (`IMPORTED`/`ADDED`), `declared`
+  (`yes`/`no`), `noDriver`. Ordered by last change, never by declaration date.
+- **Each row's sticker origin is the latest attached sticker's**, through `stickerOrigin`
+  and `stickerOriginGroup`, said on the screen as "Imported register" or "New stock"
+  (`stickerOriginWords`). This amends GOV-21 for this list alone; a sticker's own page
+  still says only "sticker". No owner, telephone, address, or chassis number is selected;
+  `report.e2e-spec.ts` fails on those words.
+- **`/vehicles/onboarded`** ticks and declares through item 63's `declare-many` and
+  `lib/bulk-declare.ts`. A driver is linked or changed on the vehicle's own page (its
+  Manage tab), never in the list.
+
 ### Declaring several vehicles at once (item 63, VEH-38)
 
 - **`POST /vehicles/declare-many`** (`vehicle.declare`, so the super administrator alone,

@@ -7,9 +7,11 @@ import {
 } from '@nestjs/common';
 import {
   addedVehiclesQuerySchema,
+  onboardedVehiclesQuerySchema,
   onboardingReportQuerySchema,
   ownWorkQuerySchema,
   type AddedVehiclesQuery,
+  type OnboardedVehiclesQuery,
   type OnboardingReportQuery,
   type OwnWorkQuery,
 } from '@nurtw/contracts';
@@ -80,6 +82,34 @@ export class ReportController {
     query: AddedVehiclesQuery,
   ) {
     return this.reports.addedVehicles(this.userId(request), query);
+  }
+
+  @RequirePermission('vehicle.declare')
+  @Get('onboarded-vehicles')
+  @Documented({
+    summary: 'Every vehicle with a sticker attached, for the one who declares.',
+    description:
+      'Item 71 (VEH-47, PRD Requirement 9.15). Vehicles onboarded, imported or added through the ' +
+      'System, within the caller’s `vehicle.declare` scope: the super administrator alone ' +
+      '(VEH-43). Each row carries its status, when it was declared, its driver, and whether its ' +
+      'latest sticker is from the imported register or new stock. No owner, telephone, address, ' +
+      'or chassis number.',
+    query: [
+      { name: 'q', description: 'Matches the plate number.' },
+      { name: 'vehicle', description: '`IMPORTED` or `ADDED`.' },
+      { name: 'declared', description: '`yes` or `no`.' },
+      { name: 'noDriver', description: '`true`: only vehicles with no member linked.' },
+      { name: 'limit', description: 'At most 200; 50 by default.' },
+      { name: 'offset', description: 'Rows to skip.' },
+    ],
+    responses: { 400: 'A filter is not one of the values listed.' },
+  })
+  async onboardedVehicles(
+    @Req() request: AuthenticatedRequest,
+    @Query(new ZodValidationPipe(onboardedVehiclesQuerySchema))
+    query: OnboardedVehiclesQuery,
+  ) {
+    return this.reports.onboardedVehicles(this.userId(request), query);
   }
 
   @RequirePermission('report.read')

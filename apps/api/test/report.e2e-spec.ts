@@ -269,6 +269,85 @@ describe('Counts and lists for officers (e2e)', () => {
     });
   });
 
+  describe('the onboarded vehicles (item 71, VEH-47)', () => {
+    // The fixture's plates all begin RPT-V, so the list is read over them alone.
+    const onboarded = async (filters = '') =>
+      (
+        await get(
+          'admin',
+          `/reports/onboarded-vehicles?q=rpt-v${filters}`,
+        ).expect(200)
+      ).body;
+    const ids = (body: { vehicles: { id: string }[] }) =>
+      body.vehicles.map((vehicle) => vehicle.id).sort();
+
+    it('lists every vehicle with a sticker attached, imported or added', async () => {
+      const body = await onboarded();
+      expect(ids(body)).toEqual(
+        [fixture.vehicles.v1, fixture.vehicles.v3].sort(),
+      );
+      expect(body.total).toBe(2);
+    });
+
+    it('says where each vehicle and its sticker came from, its status, and its driver', async () => {
+      const body = await onboarded();
+      const row = (id: string) =>
+        body.vehicles.find((vehicle: { id: string }) => vehicle.id === id);
+
+      expect(row(fixture.vehicles.v3)).toMatchObject({
+        plate: 'RPT-V3',
+        imported: true,
+        sticker: { origin: 'IMPORTED', status: 'ISSUED' },
+        status: 'ON_RECORD',
+        declaredAt: null,
+        driver: null,
+      });
+      expect(row(fixture.vehicles.v1)).toMatchObject({
+        imported: false,
+        sticker: { origin: 'ADDED' },
+      });
+      expect(row(fixture.vehicles.v1).onboardedAt).toEqual(expect.any(String));
+    });
+
+    it('filters by where the vehicle came from, by declared, and by no driver', async () => {
+      expect(ids(await onboarded('&vehicle=IMPORTED'))).toEqual([
+        fixture.vehicles.v3,
+      ]);
+      expect(ids(await onboarded('&vehicle=ADDED'))).toEqual([
+        fixture.vehicles.v1,
+      ]);
+      expect((await onboarded('&declared=yes')).total).toBe(0);
+      expect((await onboarded('&declared=no')).total).toBe(2);
+      expect((await onboarded('&noDriver=true')).total).toBe(2);
+    });
+
+    it('carries no owner, telephone, address, or chassis number', async () => {
+      const text = JSON.stringify(await onboarded());
+      for (const word of [
+        OWNER_NAME,
+        OWNER_PHONE,
+        OWNER_ADDRESS,
+        CHASSIS,
+        'phone',
+        'address',
+        'chassis',
+        'owner',
+      ]) {
+        expect(text).not.toContain(word);
+      }
+    });
+
+    it('is for a holder of vehicle.declare alone', async () => {
+      await get('brancha', '/reports/onboarded-vehicles').expect(403);
+      await get('reader', '/reports/onboarded-vehicles').expect(403);
+    });
+
+    it('refuses a filter that is not one of the values listed', async () => {
+      await get('admin', '/reports/onboarded-vehicles?vehicle=OTHER').expect(400);
+      await get('admin', '/reports/onboarded-vehicles?declared=maybe').expect(400);
+    });
+  });
+
   describe('the onboarding report (item 66, GOV-25)', () => {
     const onboarded = (total: number, imported: number, added: number) => ({
       total,

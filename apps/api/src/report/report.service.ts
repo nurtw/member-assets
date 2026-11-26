@@ -4,7 +4,10 @@ import type {
   AddedVehiclesQuery,
   AddedVehiclesResponse,
   MemberCounts,
+  OnboardedVehicle,
   OnboardedVehicles,
+  OnboardedVehiclesQuery,
+  OnboardedVehiclesResponse,
   OnboardingReport,
   OnboardingReportQuery,
   OwnWork,
@@ -21,6 +24,8 @@ import {
   listEffectivePermissions,
   outermostScopes,
   readDayRange,
+  stickerOrigin,
+  stickerOriginGroup,
   tallyOnboarding,
   type OnboardingEvent,
   type PermissionAssignments,
@@ -246,6 +251,127 @@ export class ReportService {
                 : null,
             }
           : {}),
+      };
+    });
+    return { vehicles, total };
+  }
+
+  // --- Item 71: the onboarded vehicles (VEH-47) ------------------------------------
+
+  /**
+   * Every vehicle with a sticker attached, within the caller's `vehicle.declare`
+   * scope (the super administrator alone, VEH-43), so whether each is declared and
+   * its status may be shown. Most recently changed first, never by declaration date.
+   * The sticker's origin is the latest attached sticker's, said as "imported" or
+   * "added" (GOV-21, amended for this list by VEH-47). Selected field by field:
+   * no owner, telephone, address, or chassis number.
+   */
+  async onboardedVehicles(
+    userId: string,
+    query: OnboardedVehiclesQuery,
+  ): Promise<OnboardedVehiclesResponse> {
+    const assignments = await this.permissions.loadAssignments(userId);
+    const scopes = this.scopesHolding(assignments, 'vehicle.declare');
+    const plate = query.q
+      ?.trim()
+      .normalize('NFKD')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+
+    const where: Prisma.VehicleWhereInput = {
+      AND: [this.vehicleScope(scopes)],
+      stickers: { some: { attachedAt: { not: null } } },
+      ...(query.vehicle
+        ? { isLegacyImport: query.vehicle === 'IMPORTED' }
+        : {}),
+      ...(query.declared === 'yes' ? { declaredAt: { not: null } } : {}),
+      ...(query.declared === 'no' ? { declaredAt: null } : {}),
+      ...(query.noDriver ? { declaredByMemberId: null } : {}),
+      ...(plate ? { plateNumberNormalized: { contains: plate } } : {}),
+    };
+
+    const [total, rows] = await Promise.all([
+      this.prisma.vehicle.count({ where }),
+      this.prisma.vehicle.findMany({
+        where,
+        select: {
+          id: true,
+          plateNumberDisplay: true,
+          status: true,
+          declaredAt: true,
+          isLegacyImport: true,
+          vehicleCategory: { select: { label: true } },
+          branch: { select: { id: true, name: true } },
+          unit: { select: { id: true, name: true } },
+          declaredByMember: {
+            select: { id: true, surname: true, firstName: true },
+          },
+        },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        take: query.limit,
+        skip: query.offset,
+      }),
+    ]);
+
+    const stickers = await this.prisma.sticker.findMany({
+      where: {
+        vehicleId: { in: rows.map((row) => row.id) },
+        attachedAt: { not: null },
+      },
+      orderBy: { attachedAt: 'asc' },
+      select: {
+        vehicleId: true,
+        attachedAt: true,
+        status: true,
+        legacyBarcode: true,
+        registeredPlateNormalized: true,
+        stockAddedAt: true,
+      },
+    });
+    const first = new Map<string, Date>();
+    const latest = new Map<string, (typeof stickers)[number]>();
+    for (const sticker of stickers) {
+      if (!sticker.vehicleId || !sticker.attachedAt) {
+        continue;
+      }
+      if (!first.has(sticker.vehicleId)) {
+        first.set(sticker.vehicleId, sticker.attachedAt);
+      }
+      latest.set(sticker.vehicleId, sticker);
+    }
+
+    const vehicles = rows.map((row): OnboardedVehicle => {
+      const organisation = row.unit ?? row.branch;
+      const sticker = latest.get(row.id);
+      const onboardedAt = first.get(row.id);
+      if (!organisation || !sticker || !onboardedAt) {
+        // Every vehicle has a branch or unit, and the filter asked for a sticker.
+        throw new Error('An onboarded vehicle is missing its sticker or place.');
+      }
+      const origin = stickerOrigin({
+        isLegacyBarcode: sticker.legacyBarcode !== null,
+        registeredPlateNormalized: sticker.registeredPlateNormalized,
+        inStock: sticker.stockAddedAt !== null,
+      });
+      return {
+        id: row.id,
+        plate: row.plateNumberDisplay,
+        category: row.vehicleCategory?.label ?? null,
+        organisation: { id: organisation.id, name: organisation.name },
+        imported: row.isLegacyImport,
+        onboardedAt: onboardedAt.toISOString(),
+        sticker: {
+          origin: origin ? stickerOriginGroup(origin) : null,
+          status: sticker.status,
+        },
+        status: row.status,
+        declaredAt: row.declaredAt?.toISOString() ?? null,
+        driver: row.declaredByMember
+          ? {
+              id: row.declaredByMember.id,
+              name: `${row.declaredByMember.surname}, ${row.declaredByMember.firstName}`,
+            }
+          : null,
       };
     });
     return { vehicles, total };

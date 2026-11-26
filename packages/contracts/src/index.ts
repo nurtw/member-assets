@@ -247,13 +247,17 @@ export {
 
 export {
   addedVehiclesQuerySchema,
+  onboardedVehiclesQuerySchema,
   onboardingReportQuerySchema,
   ownWorkQuerySchema,
   type AddedVehicle,
   type AddedVehiclesQuery,
   type AddedVehiclesResponse,
   type MemberCounts,
+  type OnboardedVehicle,
   type OnboardedVehicles,
+  type OnboardedVehiclesQuery,
+  type OnboardedVehiclesResponse,
   type OnboardingReport,
   type OnboardingReportQuery,
   type OnboardingReportRow,

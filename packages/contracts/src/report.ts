@@ -75,6 +75,56 @@ export interface AddedVehiclesResponse {
   total: number;
 }
 
+// --- Item 71: the onboarded vehicles (VEH-47) ----------------------------------
+
+/**
+ * The super administrator's list of every vehicle with a sticker attached
+ * (`QUESTIONS.md` VEH-47, PRD Requirement 9.15). Each filter is optional.
+ * `vehicle` is where the vehicle came from (the imported register, or added
+ * through the System); `declared` and `noDriver` narrow to the work still to do.
+ */
+export const onboardedVehiclesQuerySchema = z.object({
+  q: z.string().trim().max(32).optional(),
+  vehicle: z.enum(['IMPORTED', 'ADDED']).optional(),
+  declared: z.enum(['yes', 'no']).optional(),
+  noDriver: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export type OnboardedVehiclesQuery = z.infer<typeof onboardedVehiclesQuerySchema>;
+
+/**
+ * A row of the onboarded-vehicles list. It goes only to a holder of
+ * `vehicle.declare`, so `status` and `declaredAt` are always present. `sticker`
+ * is the latest attached sticker: `origin` says "imported register" or "new
+ * stock" (GOV-21 amended for this list alone), never a name or a scheme's code.
+ * No telephone, address, owner, or chassis number.
+ */
+export interface OnboardedVehicle {
+  id: string;
+  plate: string;
+  category: string | null;
+  organisation: { id: string; name: string };
+  /** The vehicle came with the imported register. */
+  imported: boolean;
+  /** When its first sticker was attached. */
+  onboardedAt: string;
+  sticker: { origin: 'IMPORTED' | 'ADDED' | null; status: string };
+  status: string;
+  declaredAt: string | null;
+  driver: { id: string; name: string } | null;
+}
+
+export interface OnboardedVehiclesResponse {
+  vehicles: OnboardedVehicle[];
+  /** Every vehicle in scope that matches, not only this page. */
+  total: number;
+}
+
 // --- Onboarded vehicles (the owner's direction of 18 November 2026) ------------
 
 /**

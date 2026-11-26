@@ -39,7 +39,10 @@ Changing drivers inline in the list (the vehicle page does it). Bulk undeclare (
 Showing the origin to anyone but the super administrator.
 
 ## Definition of done
-- [ ] Only vehicles with a sticker attached appear, with their sticker origin and declared state.
-- [ ] Ticked rows declare through `declare-many`.
-- [ ] No other officer can reach the route or the page.
-- [ ] Tests, typecheck, lint pass; `openapi.json` regenerated; VEH-47 answered.
+- [x] Only vehicles with a sticker attached appear, with their sticker origin and declared state.
+- [x] Ticked rows declare through `declare-many`.
+- [x] No other officer can reach the route or the page.
+- [x] Tests, typecheck, lint pass; `openapi.json` regenerated; VEH-47 answered.
+
+Built 26 November 2026. Paged by `offset`, as item 65's list is, not by cursor. "Link a
+driver" in a row opens the vehicle's Manage tab.
