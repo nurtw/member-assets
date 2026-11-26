@@ -67,6 +67,9 @@ export function PlateCheckStep({
         `/vehicles/${vehicleId}/driver`,
         { memberId: member.id },
       );
+      // Ready for the next plate: the vehicle is linked, and offering the link
+      // again would only meet the API's refusal.
+      again();
       onLinked(response.vehicle);
     } catch (caught) {
       // The API's 409 is generic (Requirement 14.3).

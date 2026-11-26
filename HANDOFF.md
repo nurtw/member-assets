@@ -8,7 +8,8 @@ control, docs, plans, commits, and fixtures; the previous operator is never name
 
 ## Status
 
-Items 69 to 72 are pushed and live, and Neon is seeded for them.
+Items 69 to 72 are pushed and live, and Neon is seeded for them. A fix to item 69 found in
+the local click-through (`plate-check-step.tsx`: the step resets after a link) is pushed.
 
 ## Active roadmap item
 
@@ -16,25 +17,23 @@ None in progress. Items 58 to 72 are done. Nothing further is planned.
 
 ## Done this session
 
-- Owner's voice notes of 26 November recorded: VEH-45 to VEH-47 and GOV-27 answered as
-  recommended, EXT-22 open. PRD 1.22, QUESTIONS 1.28.
-- Item 70: link a driver (`POST /vehicles/:id/driver`); enumerator role reads members.
-- Item 69: plate check first (`POST /vehicles/plate-check`, `PlateCheckStep`).
-- Item 71: onboarded vehicles (`GET /reports/onboarded-vehicles`, `/vehicles/onboarded`).
-- Item 72: executive dashboard (`GET /reports/executive`, `report.executive`,
-  `/executive`), vehicle figures only. `CLAUDE.md` has a section for each item.
+- Owner's voice notes of 26 November: VEH-45 to VEH-47 and GOV-27 answered, EXT-22 open.
+  PRD 1.22, QUESTIONS 1.28. Items 69 to 72 built; `CLAUDE.md` has a section for each.
 
 ## Current state
 
-- Item 72 verified: domain, contracts, web 137; typecheck and lint (api, web); aggregate
-  e2e 16 of 16 (the dashboard equals the Ministry's answers); openapi 15 of 15. Not yet
-  looked at in a browser. The full e2e suite was not rerun.
-- **Item 72 is live** (`2a109c9`, deployed on DigitalOcean), and `db:seed` ran on Neon on
-  26 November: `report.executive` exists, held by the super administrator's role. Still to
-  do, by the super administrator: an officer account for the Chairman, granted it.
-- The local database was seeded directly (`node --experimental-strip-types
-  prisma/seed.ts` with only the local `DATABASE_URL`), which never reads `.env`.
-- Run e2e suites one at a time, with the local `DATABASE_URL` exported.
+- Items 69 to 72 were clicked through on 26 November against a local build and made-up
+  records (all removed afterwards): executive dashboard, onboarded list, plate check, link
+  a driver, and the enumerator's Home (own work only; executive refused). Not on the live
+  site: the Chrome extension would not connect. The full e2e suite was not rerun.
+- For a local click-through: run the API's `dist/main.js` from a folder with no `.env`,
+  every setting given; build the web with `NEXT_PUBLIC_API_BASE_URL` ending in `/api/v1`;
+  port 3200 is Docker's (3220 is free). The local proxy can drop a request on a stale
+  connection (`ECONNRESET`): retry, it is not the System.
+- Still to do, by the super administrator: an officer account for the Chairman, granted
+  `report.executive`.
+- Seed the local database with `node --experimental-strip-types prisma/seed.ts` and only
+  the local `DATABASE_URL`; it never reads `.env`. Run e2e suites one at a time.
 
 ## Conflicts
 
