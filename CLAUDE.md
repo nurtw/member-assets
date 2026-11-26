@@ -1109,6 +1109,22 @@ per-address limits were shared by everyone (19 October 2026).
 - **A release adding `vehicle.update_imported` needs `db:seed` after `db:deploy`** to put it
   in the branch and unit administrator role.
 
+### Linking a driver (item 70, VEH-46)
+
+- **`POST /vehicles/:id/driver`** (`vehicle.record` over the vehicle, `{ memberId }`) links a
+  member where **no driver is linked**, imported vehicle or not. It is not the one edit:
+  `importedEditedAt` is untouched. The write is a conditional `updateMany` on
+  `declaredByMemberId: null`, so two links race to one winner (409) and a driver is
+  never replaced. Changing one stays with `PATCH /vehicles/:id`.
+- **The member must be active and readable by the caller** (`member.read` over its
+  organisation): out of scope and no such member are one 404; not active is 409. The
+  vehicle's status is never checked, or a refusal would give it away (VEH-43).
+- **`driverLinkRight`** (`packages/domain/src/vehicle/driver-link.ts`) gives
+  `VehicleDetail.driverLink`: `CHANGE` for whoever may amend fully, `LINK`, or `NONE`.
+- **The Field enumerator role holds `member.read`** for the picker. Home still hides the
+  area's member counts from an officer who captures in the field and does not oversee
+  (`dashboard-counts.tsx`, GOV-25). A release with it needs `db:seed` after `db:deploy`.
+
 ### Declaring several vehicles at once (item 63, VEH-38)
 
 - **`POST /vehicles/declare-many`** (`vehicle.declare`, so the super administrator alone,

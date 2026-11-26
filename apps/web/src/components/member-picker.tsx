@@ -23,10 +23,13 @@ export function MemberPicker({
   selectedLabel,
   onSelect,
   onClear,
+  statuses,
 }: {
   label: string;
   htmlFor: string;
   hint?: string;
+  /** Only members in these statuses, as `GET /members` takes them (`ACTIVE`). */
+  statuses?: string;
   selectedId: string | null;
   selectedLabel: string | null;
   onSelect: (member: { id: string; label: string }) => void;
@@ -56,7 +59,9 @@ export function MemberPicker({
       setSearching(true);
       api
         .get<{ members: MemberSearchResult[] }>(
-          `/members?q=${encodeURIComponent(trimmed)}`,
+          `/members?q=${encodeURIComponent(trimmed)}${
+            statuses ? `&status=${encodeURIComponent(statuses)}` : ""
+          }`,
         )
         .then((response) => setResults(response.members))
         .catch((caught) => {
@@ -73,7 +78,7 @@ export function MemberPicker({
         clearTimeout(debounceRef.current);
       }
     };
-  }, [trimmed]);
+  }, [trimmed, statuses]);
 
   if (selectedId) {
     return (

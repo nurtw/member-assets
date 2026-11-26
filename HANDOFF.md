@@ -1,6 +1,6 @@
 # Session Handoff
 
-**Last revised:** 21 November 2026
+**Last revised:** 26 November 2026
 
 Cold start: read `CLAUDE.md` first. Three rules outrank every default: no
 `Co-Authored-By` or "Generated with Claude Code" anywhere; `data/` stays out of version
@@ -8,56 +8,49 @@ control, docs, plans, commits, and fixtures; the previous operator is never name
 
 ## Status
 
-Item 68 is committed and pushed to origin on the owner's go-ahead of 21 November; the
-DigitalOcean deploy follows the push (check its state with `doctl`, memory: digitalocean-app).
+Item 70 (`plans/70-enumerator-links-driver.md`) is **built and verified, not committed**.
+The owner accepted the recommendations on VEH-45, VEH-46, VEH-47, and GOV-27
+(PRD revision 1.22). Items 69, 71, and 72 are planned.
 
 ## Active roadmap item
 
-None open. Item 68 — onboarded-dashboards (`plans/68-onboarded-dashboards.md`), from the
-owner's voice notes of 18 November (`QUESTIONS.md` GOV-26, PRD revision 1.21), is done.
+None in progress. Next: **69** (plate check first, which calls item 70's route), then 71,
+then 72.
 
 ## Done this session
 
-- **Onboarded = a sticker attached.** `firstAttachments` and `countOnboarded` in
-  `@nurtw/domain`: the first sticker's attacher onboarded the vehicle; replacements never count.
-- `GET /reports/my-work?day=`: totals since the account was made, one chosen day, and the
-  vehicles the officer added with no sticker yet. No declaring.
-- `vehicle-counts`: onboarded and onboarded today (legacy/new), onboarded with no member
-  linked, no sticker yet; declared still only for `vehicle.declare`.
-- `member-counts`: registered (all, today), active, suspended.
-- Onboarding report: vehicles onboarded (split), members registered, vehicles added. The
-  declared column is gone.
-- Home: "Your work" with a date picker; area sticker counts hidden from field-only officers;
-  "Onboarded today" lists each officer. Report columns updated.
-- Docs: PRD 1.21 (Requirement 9.14), GOV-26 (totals 126 / 35 / 3), `CLAUDE.md`, roadmap,
+- `POST /vehicles/:id/driver` (`vehicle.record`): links an active member, in the caller's
+  `member.read` scope, to a vehicle with no driver. It never replaces a driver and spends no
+  one edit. It is audited as `vehicle.link_driver`. `VehicleDetail.driverLink` comes from
+  `driverLinkRight` (domain).
+- The Field enumerator role gains `member.read`. Home hides the area's member counts from
+  field-only officers (GOV-25).
+- Web: "Link a driver" on the vehicle's Details tab. `MemberPicker` takes `statuses`.
+- Docs: QUESTIONS 1.28 (VEH-45 to 47, GOV-27 answered; EXT-22 open, waiting on the
+  Ministry's letter), PRD 1.22 (Requirements 9.10, 9.11, 9.15, 13.9), roadmap, `CLAUDE.md`,
   `openapi.json`.
+- Earlier, 21 November (not yet committed): the test records from before 14 November were
+  deleted on Neon (`test_records.removed`). The two media files may still be in storage.
 
 ## Current state
 
-- Verified locally: domain 569, web 125, typecheck (api, web), lint (api, web), and the e2e
-  report suite 35 of 35 and openapi suite 15 of 15. The full e2e suite was not rerun.
-- Run e2e and `docs:openapi` with `DATABASE_URL` exported for the local database (from
-  `.env.example`): `apps/api/.env` points at Neon, and `dotenv` never overrides an export.
-  Give `docs:openapi` `NODE_ENV=test` too, so its boot runs no start-up jobs.
-- No migration and no new permission: nothing to run on Neon.
-- The Field enumerator role holds no `sticker.attach`; enumerators who attach stickers hold it
-  by grant. "Your work" counts by who attached, whatever the role.
-- Known issues (unchanged): the Members list does not show who registered a member; legacy
-  `PENDING` wording on the member and vehicle pages; a signature cannot be changed after
-  registration.
+- Verified: domain 573, contracts 162, web 125; typecheck and lint for api and web;
+  e2e vehicle suite 83 of 83 and openapi suite 15 of 15 on the local database. The full e2e
+  suite was not rerun.
+- **Neon needs `db:deploy` then `db:seed` once deployed**, so the enumerator role gains
+  `member.read`. There is no migration. Run it only on a go-ahead.
+- Run e2e and `docs:openapi` with `DATABASE_URL` exported for the local database (root
+  `.env.example`), plus `NODE_ENV=test` for `docs:openapi`.
 
-## Next steps
+## Conflicts
 
-- Check the dashboards on the live System for each role: enumerator, administrator, super administrator.
-- Ask the owner whether the administrator's list (which trailed off in the voice note) needs
-  more figures.
+- GOV-27's member count waits on EXT-22. Do not build it until the Ministry's letter answers.
 
 ## Do NOT
 
+- Let an enumerator replace a linked driver, or name the driver in item 69's plate check.
 - Count `stickersAttached` as vehicles onboarded, or show a declared figure to anyone but a
   holder of `vehicle.declare`.
-- Add any route that deletes a member, or run the removal command again without a go-ahead.
-- Run the activation command again, edit `apps/api/.env`, write Neon rows, or push without a go-ahead.
+- Run a one-off command, edit `apps/api/.env`, write Neon rows, or push without a go-ahead.
+- Use `sed -i` on a CRLF file: it strips the CRs.
 - Start a `setInterval` that touches the database: register with `HousekeepingService`.
-- Return a NIN whole, or change `IDENTITY_ENCRYPTION_KEY` once NINs exist.
-- Set `NODE_ENV` at build time on DigitalOcean.

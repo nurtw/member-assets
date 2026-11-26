@@ -290,6 +290,17 @@ export const undeclareVehicleSchema = z.object({
 
 export type UndeclareVehicleInput = z.infer<typeof undeclareVehicleSchema>;
 
+/**
+ * Links a member as the driver of a vehicle that has none (`vehicle.record`,
+ * item 70, VEH-46). An act of its own: it spends none of item 62's one edit,
+ * and never replaces a driver already linked.
+ */
+export const linkDriverSchema = z.object({
+  memberId: z.uuid('A member is named by its id.'),
+});
+
+export type LinkDriverInput = z.infer<typeof linkDriverSchema>;
+
 // --- Responses ---------------------------------------------------------------
 
 /**
@@ -354,6 +365,12 @@ export interface VehicleDetail extends VehicleSummary {
    * `RECORD` for a field enumerator.
    */
   edit: { right: 'ANYTIME' | 'ONCE' | 'NONE'; via: 'UPDATE' | 'RECORD' };
+  /**
+   * What the caller may do about the linked member (item 70, VEH-46): `CHANGE`
+   * through the amendment form, `LINK` a driver where none is linked through
+   * `POST /vehicles/:id/driver`, or `NONE`.
+   */
+  driverLink: 'CHANGE' | 'LINK' | 'NONE';
   /** `null` when no owner has been recorded (possible only on a legacy record). */
   owner: VehicleOwnerDetail | null;
   /**

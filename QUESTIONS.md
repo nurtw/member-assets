@@ -2,8 +2,8 @@
 
 ## NURTW Membership and Vehicle Verification System
 
-**Document version:** 1.27
-**Last revised:** 21 October 2026
+**Document version:** 1.28
+**Last revised:** 26 November 2026
 
 ---
 
@@ -49,12 +49,12 @@ thing a year later.
 | Structure and master data (ORG) | 6 | 2 | — | 8 |
 | Membership and registration (MEM) | 13 | 7 | — | 20 |
 | Cards (CARD) | 5 | 5 | — | 10 |
-| Vehicles and stickers (VEH) | 35 | 8 | 1 | 44 |
+| Vehicles and stickers (VEH) | 38 | 8 | 1 | 47 |
 | Legacy migration (MIG) | 6 | 2 | — | 8 |
-| External organisations (EXT) | 19 | 2 | — | 21 |
+| External organisations (EXT) | 19 | 3 | — | 22 |
 | Payments (PAY) | 27 | 0 | — | 27 |
-| Governance and go-live (GOV) | 15 | 9 | 2 | 26 |
-| **Total** | **126** | **35** | **3** | **164** |
+| Governance and go-live (GOV) | 16 | 9 | 2 | 27 |
+| **Total** | **130** | **36** | **3** | **169** |
 
 ### Blocking production use right now
 
@@ -1369,6 +1369,97 @@ about 50 and check that the external total moved by 50 before going on.
 **Answered on.** 17 November 2026 (relayed: the owner accepted the recommendations). **Answered by.**
 Project owner. **Recorded at.** Roadmap item 63.
 
+### VEH-45 · Finding a plate already on record while registering ✅
+
+**Question.** (The project owner's voice note, 26 November 2026.) "When you finish
+onboarding, putting the plate number and all the details of the vehicle … that is when you
+realise … that vehicle already exists … from our legacy record. So I think we should change
+that particular portion. Once a vehicle is about being added, …" The sentence breaks off in
+the recording.
+
+Registration's second step (adding the member's vehicle) checks the plate only when the
+whole form is sent, then refuses with "a record for this plate number already exists".
+
+1. Should the plate be checked as soon as it is typed, before the rest of the form?
+2. When the plate is already on record, should the step offer to link the member being
+   registered to that vehicle as its driver, in place of a new record?
+3. What may the officer be told about the record found? Another member's name, the owner's
+   details, and the chassis number are not theirs to see.
+
+**Recommended.** Check the plate first, on its own. If it is on record inside the officer's
+area with no driver linked, offer "Link this member to the vehicle" (item 70's act). If a
+driver is already linked, or the vehicle is outside the officer's area, say only that the
+plate is on record and to ask an administrator. Never show who the driver is.
+
+**Answer.** **Accepted as recommended.** The plate is checked first, on its own. A plate on
+record in the officer's area with no driver offers to link the member being registered; any
+other plate on record is reported as on record, with the advice to ask an administrator, and
+the driver is never named.
+**Answered on.** 26 November 2026. **Answered by.** Project owner (accepting the
+recommendation). **Recorded at.** PRD revision 1.22, Requirement 9.10; roadmap item 69.
+
+### VEH-46 · An enumerator linking a driver to an imported vehicle ✅
+
+**Question.** (The project owner's voice note, 26 November 2026.) "An enumerator cannot
+assign a registered member to any vehicle … They can correct and save, but they cannot assign
+the driver. So please make an enumerator able to assign a driver to a vehicle that is from
+the legacy record."
+
+This amends VEH-40, which keeps the linked member out of the one edit
+(`FIELDS_LOCKED_TO_ONE_EDIT`).
+
+1. **Link only, or change too?** May the enumerator link a driver only where none is linked,
+   or also replace one already linked?
+2. **Does it use up the one edit?** Or is linking a driver a separate act, allowed whether or
+   not the one edit has been used?
+3. **Which members?** The field enumerator holds no `member.read` today, so cannot search the
+   member list. Should they get it (the list carries name, membership number, and area, never
+   contact details), or link only the members they registered themselves?
+4. **Only imported vehicles,** or any vehicle in their area with no driver?
+
+**Recommended.** Link only where no driver is linked; replacing one stays with
+administrators. A separate act, not the one edit, audited on its own. Add `member.read` to
+the Field enumerator role so the picker works within their area. Any vehicle in their area
+with no driver, imported or not.
+
+**Answer.** **Accepted as recommended.** A holder of `vehicle.record` links a member as
+driver to a vehicle in their area that has none, imported or not. It is a separate act from
+the one edit (VEH-40), uses none of it, and is audited on its own. Replacing or removing a
+linked driver stays with those who may amend the vehicle. The Field enumerator role gains
+`member.read`, so the member picker works within their area.
+**Answered on.** 26 November 2026. **Answered by.** Project owner (accepting the
+recommendation). **Recorded at.** PRD revision 1.22, Requirement 9.11; roadmap item 70.
+
+### VEH-47 · The super administrator's list of onboarded vehicles ✅
+
+**Question.** (The project owner's voice note, 26 November 2026.) "The screen where I would
+see all the onboarded vehicles, not the legacy vehicles, all onboarded vehicles … so that I
+can declare the ones I need to declare … reassign their drivers [and assign] the ones that
+don't have drivers … see whether the sticker that is attached to it is from legacy sticker or
+from new stock."
+
+1. **Which vehicles?** "Not the legacy vehicles, all onboarded vehicles" could mean every
+   vehicle with a sticker attached, whether imported or added (GOV-26's meaning of
+   onboarded), or only those added through the System.
+2. **The sticker's origin in a list.** VEH-41 let the dashboard *count* imported and new
+   stickers, but kept GOV-21 for everything else: a screen says only "sticker". A column per
+   vehicle amends GOV-21 again. Is that for the super administrator alone, or every officer
+   who may read stickers?
+3. **Declared filter.** Should the list filter by declared and not declared? It is the super
+   administrator's, so VEH-43 allows it.
+
+**Recommended.** Every vehicle with a sticker attached, imported or added, with a filter for
+each. The sticker column says "Imported register" or "New stock", never a name, to the super
+administrator alone. Filters for declared and not declared, and for no driver. Declaring
+uses item 63's bulk act; linking or changing a driver opens the vehicle's existing form.
+
+**Answer.** **Accepted as recommended.** Every vehicle with a sticker attached, imported or
+added, with a filter for each, for declared and not declared, and for no driver. Each row
+says "Imported register" or "New stock" for its sticker, never a name, to the super
+administrator alone; this amends GOV-21 for that list only.
+**Answered on.** 26 November 2026. **Answered by.** Project owner (accepting the
+recommendation). **Recorded at.** PRD revision 1.22, Requirement 9.15; roadmap item 71.
+
 ---
 
 ## 8. Open — legacy migration (item 09)
@@ -1723,6 +1814,33 @@ recommendation. **Recorded at.** PRD §23.23, Requirement 12.11 (revision 1.10).
 - **The contact on an invitation is optional**, and is for the administrator's own use when
   confirming the applicant.
 
+### EXT-22 · The Ministry of Transport's access ⏳
+
+**Direction.** (The project owner's voice note, 26 November 2026.) The owner has agreed
+with the Ministry of Transport that its platform **stores nothing** from the Union. From the
+Ministry's platform it will:
+
+- see the number of vehicles (declared vehicles only, GOV-26);
+- verify a vehicle on record, and a sticker by scanning it, and see the details held;
+- verify every onboarded vehicle, declared or not, without being told which.
+
+The owner has asked the Ministry for a letter setting out what it will request.
+
+That is what the System already does (items 12, 14, and 57): an active sticker verifies, no
+external answer mentions declaring, and the total counts vehicles declared and onboarded.
+
+1. **Is the Ministry the pilot organisation** of EXT-05, and who is its contact (a role, not
+   a number)?
+2. **Which details on a match?** The four seeded disclosure profiles are PRD §15's. Which one
+   is the Ministry's, or does its letter call for another?
+3. **"Vehicles on record."** A vehicle on record with no sticker does not verify (item 57).
+   The owner said both "verify vehicles that are on record" and "verify all the onboarded
+   vehicles". Confirm the second is meant.
+4. **Storing nothing.** Should the data-sharing agreement (EXT-07) say so in terms?
+
+**Answer.** _Outstanding._ Waiting for the Ministry's letter.
+**Answered on.** — **Answered by.** — **Recorded at.** —
+
 ---
 
 ## 10. Open — governance and go-live (item 15)
@@ -1929,6 +2047,39 @@ administrator figures trailed off ("and the total number of…"); anything furth
 asked for.
 **Answered on.** 18 November 2026. **Answered by.** Project owner (voice notes).
 **Recorded at.** PRD revision 1.21, Requirement 9.14; roadmap item 68. Amends GOV-25.
+
+### GOV-27 · The executive dashboard: what the Ministry sees ✅ (partly)
+
+**Question.** (The project owner's voice note, 26 November 2026.) "Create a dashboard that
+will be shown on the ministry part. Whatever is going to be shown on the ministry part, that
+is what will also be shown on [what] I'm going to give the chairman of NURTW … in case he
+wants to use it to do any presentation anywhere … that will be showing only declared
+vehicles and members."
+
+1. **Vehicles.** The Ministry's total is the external total: declared and onboarded, active
+   (item 14). By zone, branch, vehicle category, and period, rounded, with small figures
+   held back. Should the Chairman see exactly those figures, rounding included, so that his
+   slides agree with the Ministry's screen?
+2. **Members.** No outside organisation is given a count of members today. Does the Ministry
+   see one? If so, which members: active ones, or all registered? The Chairman's dashboard
+   shows the same.
+3. **Who opens it.** The Chairman has no officer account. Recommended: a new permission
+   (`report.executive`), held by the super administrator and given to the Chairman. It
+   opens this dashboard and nothing else.
+4. **Presentation.** A full-screen view and a printable page. Nothing that lists a vehicle or
+   a member.
+
+**Recommended.** Exactly the Ministry's figures, from the same rule and the same rounding;
+active members as one Union-wide total, if the Ministry is to see it; a permission of its
+own; a full-screen and printable view of counts only.
+
+**Answer.** **Accepted as recommended.** Exactly the Ministry's vehicle figures, by the same
+rule and rounding; a permission of its own (`report.executive`); a full-screen and printable
+view of counts only. **Still waiting on the Ministry's letter (EXT-22):** whether the
+Ministry sees a member count. If it does, it is one Union-wide total of active members, and
+the Chairman sees the same.
+**Answered on.** 26 November 2026. **Answered by.** Project owner (accepting the
+recommendation). **Recorded at.** PRD revision 1.22, §13; roadmap item 72.
 
 ### GOV-16 · How a new officer gets a first password ✅
 
@@ -2801,6 +2952,8 @@ recorded in `HANDOFF.md` and referred back rather than resolved in the plan.
 
 | Date | Change |
 |---|---|
+| 26 November 2026 (answers) | The owner accepted the recommendations on **VEH-45**, **VEH-46**, **VEH-47**, and **GOV-27** (the member count on GOV-27 waits on EXT-22). PRD revision 1.22. Totals: 130 answered, 36 awaiting, 3 deferred. |
+| 26 November 2026 | The owner's voice notes of 26 November 2026 opened **VEH-45** (finding a plate already on record while registering), **VEH-46** (an enumerator linking a driver to an imported vehicle; amends VEH-40), **VEH-47** (the super administrator's list of onboarded vehicles, with the sticker's origin; would amend GOV-21 again), **GOV-27** (the executive dashboard, the same as the Ministry's), and **EXT-22** (the Ministry of Transport's access, waiting for its letter). Roadmap items 69 to 72 are planned. Totals: 126 answered, 40 awaiting, 3 deferred. |
 | 21 November 2026 | New **GOV-26**, answered: the owner's voice notes of 18 November 2026 on the dashboards. A vehicle is onboarded once a sticker is attached; the enumerator sees their own vehicles onboarded and members registered, in all and by day, with no declared figures; administrators see vehicles onboarded, those with no driver linked, and each enumerator's daily work. PRD revision 1.21; roadmap item 68. Totals: 126 answered, 35 awaiting, 3 deferred. |
 | 17 November 2026 | The owner accepted the recommendations on **GOV-25** (what each role's dashboard shows, and that the report names officers only to holders of `report.read`) and **VEH-44** (no bulk undeclare and no declare-all-matching for now). Roadmap items 66 and 67 are built to the answer. Totals: 125 answered, 35 awaiting, 3 deferred. |
 | 16 November 2026 (item 61 built) | **MEM-04** is answered: nobody approves a registration, because a member is active the moment it is saved (MEM-20). Totals: 123 answered, 36 awaiting, 3 deferred. |

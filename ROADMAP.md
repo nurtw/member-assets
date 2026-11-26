@@ -2,8 +2,8 @@
 
 ## NURTW Membership and Vehicle Verification System
 
-**Document version:** 1.25
-**Last revised:** 16 November 2026
+**Document version:** 1.26
+**Last revised:** 26 November 2026
 
 ---
 
@@ -96,6 +96,10 @@ Each item is independently completable and independently testable. Status values
 | 66 | onboarding-report | §18, §22 (rev. 1.20); GOV-25 | done (16 Nov; not pushed; GOV-25 answered 17 Nov) | [plan](plans/66-onboarding-report.md) |
 | 67 | role-dashboards | §16, §22 (rev. 1.20); GOV-25 | done (17 Nov; not pushed; per-role table accepted, GOV-25 answered) | [plan](plans/67-role-dashboards.md) |
 | 68 | onboarded-dashboards | §9 Requirement 9.14 (rev. 1.21); GOV-26; amends items 66 and 67 | done (21 Nov) | [plan](plans/68-onboarded-dashboards.md) |
+| 69 | plate-check-first | §9 Requirement 9.10 (rev. 1.22); VEH-45 | planned | [plan](plans/69-plate-check-first.md) |
+| 70 | enumerator-links-driver | §9 Requirement 9.11 (rev. 1.22), §16; VEH-46; amends VEH-40 | done (26 Nov; not pushed; `db:seed` after `db:deploy` on Neon on a go-ahead) | [plan](plans/70-enumerator-links-driver.md) |
+| 71 | onboarded-vehicles-list | §9 Requirement 9.15 (rev. 1.22); VEH-47; amends GOV-21 for the list | planned | [plan](plans/71-onboarded-vehicles-list.md) |
+| 72 | executive-dashboard | §13 Requirement 13.9 (rev. 1.22); GOV-27; member count waits on EXT-22 | planned | [plan](plans/72-executive-dashboard.md) |
 
 ### Item summaries
 
@@ -546,7 +550,38 @@ Items 58, 59, and 61 are independent and may be built in any order. The recommen
 is the numbers' order: 58 first, because the other counts are wrong until the register is
 clean, and 59 before the vehicle items that follow it.
 
+### Items 69 to 72 (the owner's voice notes of 26 November 2026)
+
+**69 — plate-check-first.** *VEH-45.* Registration's vehicle step checks the plate first.
+If the plate is already on record, the officer is told before entering the details, and is
+offered to link the member when the vehicle is in their area with no driver.
+
+**70 — enumerator-links-driver.** *VEH-46.* An officer holding `vehicle.record` links a
+member to a vehicle with no driver, including an imported one. It is a separate act from
+item 62's one edit and never replaces a driver.
+
+**71 — onboarded-vehicles-list.** *VEH-47.* The super administrator's list of every vehicle
+with a sticker attached. It shows each sticker's origin, filters by declared and by no
+driver, and declares ticked rows in bulk.
+
+**72 — executive-dashboard.** *GOV-27, EXT-22.* A dashboard for the Chairman showing exactly
+the Ministry of Transport's figures, from the same rule and rounding, under
+`report.executive`. The member count waits on the Ministry's letter.
+
+```text
+70 enumerator links driver --> 69 plate check first
+63 + 64 + 68 --------------> 71 onboarded-vehicles list
+14 ------------------------> 72 executive dashboard
+```
+
+Build 70 before 69. Every item waits on its question being answered, or on the owner
+accepting the recommendation written there.
+
 ## Open questions
+
+**Items 69 to 72 (26 November 2026)** wait on **VEH-45**, **VEH-46**, **VEH-47**,
+**GOV-27**, and **EXT-22** in `QUESTIONS.md`. Each has a recommendation the owner may
+accept. Item 72's member count waits on the Ministry's letter.
 
 **Items 58 to 67 (16 November 2026)** rest on the owner's directions and not on the
 proposal. Their open questions are in `QUESTIONS.md`: **MEM-20** (the applications already open) and **GOV-25** (what each role's dashboard

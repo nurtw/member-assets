@@ -200,8 +200,12 @@ export function DashboardCounts() {
   const showsOwnWork = capturesInField && !readsReport;
   const today = lagosDay(new Date());
 
+  // The field enumerator reads members to link a driver (item 70), but the
+  // area's member counts are other officers' numbers (GOV-25).
   const members = useSWR<{ counts: MemberCounts }>(
-    readsMembers ? "/reports/member-counts" : null,
+    readsMembers && (oversees || !capturesInField)
+      ? "/reports/member-counts"
+      : null,
     fetcher,
   );
   const vehicles = useSWR<{ counts: VehicleCounts }>(

@@ -195,6 +195,12 @@ describe('field enumerator records but never declares', () => {
     expect(held).toContain(RECORD_VEHICLE_PERMISSION);
   });
 
+  it('reads members, to link one as a vehicle\'s driver (item 70)', () => {
+    expect(held).toContain('member.read');
+    expect(held).not.toContain('member_sensitive.read');
+    expect(held).not.toContain('member.update');
+  });
+
   it('cannot declare or attach a sticker', () => {
     expect(held).not.toContain(DECLARE_PERMISSION);
     expect(held).not.toContain(ATTACH_STICKER_PERMISSION);

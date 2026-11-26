@@ -10,6 +10,7 @@ import type {
   DeclareRecordedVehicleInput,
   DeclareVehicleInput,
   DismissDisputeInput,
+  LinkDriverInput,
   RecordVehicleInput,
   SetDeclarationStatusInput,
   UndeclareVehicleInput,
@@ -32,6 +33,7 @@ import {
   statusOnDeclaring,
   statusOnUndeclaring,
   FIELDS_LOCKED_TO_ONE_EDIT,
+  driverLinkRight,
   importedEditRight,
   type DeclarationStatus,
   type ImportedEditRight,
@@ -52,6 +54,7 @@ const UPDATE = 'vehicle.update';
 const UPDATE_IMPORTED = 'vehicle.update_imported';
 const SUSPEND = 'vehicle.suspend';
 const RESOLVE_DISPUTE = 'vehicle.resolve_dispute';
+const MEMBER_READ = 'member.read';
 
 /** Whether a record holds a chassis number: something other than blank. */
 function hasChassisNumber(value: string | null | undefined): boolean {
@@ -261,11 +264,18 @@ export class VehicleService {
 
   async findOne(userId: string, id: string): Promise<VehicleDetail> {
     const vehicle = await this.loadVisible(userId, id);
-    const [canReadRestricted, showDeclaration, edit] = await Promise.all([
-      this.permissions.can(userId, READ_RESTRICTED, vehicle.path),
-      this.permissions.can(userId, DECLARE, vehicle.path),
-      this.editRight(userId, vehicle),
-    ]);
+    const [canReadRestricted, showDeclaration, edit, canRecord] =
+      await Promise.all([
+        this.permissions.can(userId, READ_RESTRICTED, vehicle.path),
+        this.permissions.can(userId, DECLARE, vehicle.path),
+        this.editRight(userId, vehicle),
+        this.permissions.can(userId, RECORD, vehicle.path),
+      ]);
+    const driverLink = driverLinkRight({
+      canAmendFully: edit.right === 'ANYTIME',
+      canRecord,
+      hasDriver: vehicle.declaredByMemberId !== null,
+    });
 
     // Requirement 9A.1 / Decision 6.5 — onboarded is read from the attached
     // sticker, never from the vehicle. The barcode is selected only to tell
@@ -301,6 +311,7 @@ export class VehicleService {
       // record without one cannot be declared until it is given (VEH-34).
       chassisRecorded: hasChassisNumber(vehicle.chassisVinRestricted),
       edit,
+      driverLink,
       owner: vehicle.owner
         ? {
             name: vehicle.owner.ownerName,
@@ -885,6 +896,79 @@ export class VehicleService {
     input: UpdateVehicleInput,
   ): Promise<VehicleSummary> {
     return this.amend(actor, id, input, 'RECORD');
+  }
+
+  /**
+   * Links a member as the driver of a vehicle that has none (item 70, PRD
+   * Requirement 9.11 as revised by 1.22, VEH-46). Needs `vehicle.record` over
+   * the vehicle, imported or not. It spends none of item 62's one edit and
+   * never replaces a driver: changing one stays with `update`.
+   *
+   * The member must be one the caller may read. One that does not exist and
+   * one outside their scope answer the same 404; one not active answers 409.
+   * The vehicle's status is not looked at: refusing by it would give the status
+   * away (VEH-43).
+   */
+  async linkDriver(
+    actor: ActorContext,
+    id: string,
+    input: LinkDriverInput,
+  ): Promise<VehicleSummary> {
+    const vehicle = await this.loadVisible(actor.userId, id);
+    await this.require(actor.userId, RECORD, vehicle.path);
+    if (vehicle.declaredByMemberId !== null) {
+      throw new ConflictException();
+    }
+
+    const member = await this.prisma.member.findUnique({
+      where: { id: input.memberId },
+      select: { status: true, organisation: { select: { path: true } } },
+    });
+    if (
+      !member ||
+      !(await this.permissions.can(
+        actor.userId,
+        MEMBER_READ,
+        member.organisation.path,
+      ))
+    ) {
+      throw new NotFoundException();
+    }
+    if (member.status !== 'ACTIVE') {
+      throw new ConflictException();
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // One statement: two officers linking at once cannot both succeed, and a
+      // driver linked since the check above is never replaced.
+      const linked = await tx.vehicle.updateMany({
+        where: { id, declaredByMemberId: null },
+        data: { declaredByMemberId: input.memberId },
+      });
+      if (linked.count === 0) {
+        throw new ConflictException();
+      }
+      await this.audit.record(
+        {
+          action: 'vehicle.link_driver',
+          subjectType: 'vehicle',
+          subjectId: id,
+          organisationId: vehicle.organisationId,
+          actorUserId: actor.userId,
+          before: { declaredByMemberId: null },
+          after: { declaredByMemberId: input.memberId },
+          requestId: actor.requestId,
+          ipAddress: actor.ipAddress,
+        },
+        tx,
+      );
+      return tx.vehicle.findUniqueOrThrow({
+        where: { id },
+        select: summarySelect(),
+      });
+    });
+
+    return this.summaryFor(actor.userId, updated);
   }
 
   private async amend(

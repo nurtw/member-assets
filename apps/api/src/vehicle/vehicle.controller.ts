@@ -15,6 +15,7 @@ import {
   declareRecordedVehicleSchema,
   declareVehicleSchema,
   dismissDisputeSchema,
+  linkDriverSchema,
   recordVehicleSchema,
   setDeclarationStatusSchema,
   undeclareVehicleSchema,
@@ -23,6 +24,7 @@ import {
   type DeclareRecordedVehicleInput,
   type DeclareVehicleInput,
   type DismissDisputeInput,
+  type LinkDriverInput,
   type RecordVehicleInput,
   type SetDeclarationStatusInput,
   type UndeclareVehicleInput,
@@ -299,6 +301,32 @@ export class VehicleController {
   ) {
     const actor = this.actor(request);
     return { vehicle: await this.vehicles.amendImported(actor, id, body) };
+  }
+
+  @RequirePermission('vehicle.record')
+  @Post(':id/driver')
+  @Documented({
+    summary: 'Link a member as the driver of a vehicle that has none.',
+    description:
+      'Item 70 (VEH-46, PRD Requirement 9.11 as revised by 1.22). For a holder of ' +
+      '`vehicle.record` over the vehicle, imported or not. A separate act from the one edit of an ' +
+      'imported vehicle: it uses none of it, and is audited as `vehicle.link_driver`. It never ' +
+      'replaces a driver already linked; that is `PATCH /vehicles/:id`. The member must be ' +
+      'active and one the caller may read (`member.read`).',
+    body: linkDriverSchema,
+    responses: {
+      403: 'The caller may not record vehicles where this vehicle is.',
+      404: 'No such vehicle or member, or either is outside the caller’s area.',
+      409: 'A driver is already linked, or the member is not active.',
+    },
+  })
+  async linkDriver(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(linkDriverSchema)) body: LinkDriverInput,
+  ) {
+    const actor = this.actor(request);
+    return { vehicle: await this.vehicles.linkDriver(actor, id, body) };
   }
 
   @RequirePermission('vehicle.suspend')

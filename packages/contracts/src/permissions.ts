@@ -423,6 +423,9 @@ export const SYSTEM_ROLES = [
       'master_data.read',
       'application.read',
       'member.create',
+      // Item 70 (VEH-46): to find the member to link as a vehicle's driver. The
+      // list carries name, number, and area, never contact details.
+      'member.read',
       'vehicle.read',
       'vehicle.record',
     ],

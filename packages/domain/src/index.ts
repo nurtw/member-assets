@@ -177,6 +177,8 @@ export {
   type ImportedEditRight,
 } from './vehicle/imported-edit.js';
 
+export { driverLinkRight, type DriverLinkRight } from './vehicle/driver-link.js';
+
 export {
   DEFAULT_FEE_SCHEDULES,
   calculateContractorFee,

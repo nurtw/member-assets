@@ -1522,6 +1522,145 @@ describe('Vehicle declaration (e2e)', () => {
     });
   });
 
+  describe('linking a driver (item 70, VEH-46)', () => {
+    async function vehicleIn(
+      suffix: string,
+      extra: { isLegacyImport?: boolean; declaredByMemberId?: string } = {},
+    ) {
+      return prisma.vehicle.create({
+        data: {
+          plateNumberNormalized: `E2EV${suffix}`,
+          plateNumberDisplay: plate(suffix),
+          branchId: fixture.branchAId,
+          status: 'ON_RECORD',
+          declaredAt: null,
+          isLegacyImport: extra.isLegacyImport ?? true,
+          declaredByMemberId: extra.declaredByMemberId ?? null,
+        },
+      });
+    }
+
+    async function memberIn(
+      name: string,
+      organisationId: string,
+      status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE',
+    ) {
+      return prisma.member.create({
+        data: {
+          surname: `${name} ${TAG}`,
+          firstName: 'Driver',
+          status,
+          organisationId,
+        },
+      });
+    }
+
+    const link = (who: string, vehicleId: string, memberId: string) =>
+      request(server)
+        .post(`/api/v1/vehicles/${vehicleId}/driver`)
+        .set('Cookie', cookies[who]!)
+        .send({ memberId });
+
+    const driverLinkOf = async (who: string, id: string) =>
+      (
+        await request(server)
+          .get(`/api/v1/vehicles/${id}`)
+          .set('Cookie', cookies[who]!)
+          .expect(200)
+      ).body.vehicle.driverLink;
+
+    it('lets an enumerator link a driver to an imported vehicle, without spending the one edit', async () => {
+      const vehicle = await vehicleIn('DL1');
+      expect(await driverLinkOf('enumerator', vehicle.id)).toBe('LINK');
+
+      const response = await link(
+        'enumerator',
+        vehicle.id,
+        fixture.memberId,
+      ).expect(201);
+      expect(response.body.vehicle.declaredByMember.id).toBe(fixture.memberId);
+
+      const row = await prisma.vehicle.findUniqueOrThrow({
+        where: { id: vehicle.id },
+      });
+      expect(row.declaredByMemberId).toBe(fixture.memberId);
+      expect(row.importedEditedAt).toBeNull();
+      expect(await driverLinkOf('enumerator', vehicle.id)).toBe('NONE');
+
+      const events = await prisma.auditEvent.findMany({
+        where: { subjectId: vehicle.id, action: 'vehicle.link_driver' },
+      });
+      expect(events).toHaveLength(1);
+      expect(events[0]!.afterValue).toEqual({
+        declaredByMemberId: fixture.memberId,
+      });
+    });
+
+    it('links a driver to a vehicle recorded through the System too', async () => {
+      const vehicle = await vehicleIn('DL2', { isLegacyImport: false });
+      await link('enumerator', vehicle.id, fixture.memberId).expect(201);
+    });
+
+    it('never replaces a driver already linked', async () => {
+      const other = await memberIn('Linked', fixture.branchAId);
+      const vehicle = await vehicleIn('DL3', { declaredByMemberId: other.id });
+      expect(await driverLinkOf('enumerator', vehicle.id)).toBe('NONE');
+
+      await link('enumerator', vehicle.id, fixture.memberId).expect(409);
+      const row = await prisma.vehicle.findUniqueOrThrow({
+        where: { id: vehicle.id },
+      });
+      expect(row.declaredByMemberId).toBe(other.id);
+    });
+
+    it('answers one 404 for a member outside the area and one that does not exist', async () => {
+      const vehicle = await vehicleIn('DL4');
+      const elsewhere = await memberIn('Elsewhere', fixture.branchBId);
+
+      const outside = await link('enumerator', vehicle.id, elsewhere.id).expect(404);
+      const missing = await link(
+        'enumerator',
+        vehicle.id,
+        '00000000-0000-4000-8000-000000000000',
+      ).expect(404);
+      expect(outside.body.message).toBe(missing.body.message);
+    });
+
+    it('refuses a member who is not active', async () => {
+      const vehicle = await vehicleIn('DL5');
+      const suspended = await memberIn('Suspended', fixture.branchAId, 'SUSPENDED');
+      await link('enumerator', vehicle.id, suspended.id).expect(409);
+    });
+
+    it('refuses an officer who does not record vehicles', async () => {
+      const vehicle = await vehicleIn('DL6');
+      await link('reader', vehicle.id, fixture.memberId).expect(403);
+      expect(await driverLinkOf('reader', vehicle.id)).toBe('NONE');
+    });
+
+    it('lets one of two links at once win', async () => {
+      const vehicle = await vehicleIn('DL7');
+      const second = await memberIn('Second', fixture.branchAId);
+
+      const statuses = (
+        await Promise.all([
+          link('enumerator', vehicle.id, fixture.memberId),
+          link('enumerator', vehicle.id, second.id),
+        ])
+      )
+        .map((response) => response.status)
+        .sort();
+      expect(statuses).toEqual([201, 409]);
+    });
+
+    it('leaves changing a driver to an administrator', async () => {
+      const vehicle = await vehicleIn('DL8', {
+        declaredByMemberId: fixture.memberId,
+      });
+      expect(await driverLinkOf('senior', vehicle.id)).toBe('CHANGE');
+    });
+  });
+
   async function buildFixture(): Promise<Fixture> {
     const make = async (
       name: string,
@@ -1564,7 +1703,12 @@ describe('Vehicle declaration (e2e)', () => {
       'vehicle.read_restricted',
     ]);
     await buildUser('reader', branchA.id, ['vehicle.read']);
-    await buildUser('enumerator', branchA.id, ['vehicle.record', 'vehicle.read']);
+    // Item 70 (VEH-46): the Field enumerator role reads members.
+    await buildUser('enumerator', branchA.id, [
+      'vehicle.record',
+      'vehicle.read',
+      'member.read',
+    ]);
     // VEH-28 — may suspend, but holds no vehicle.declare to see a status with.
     await buildUser('suspender', branchA.id, ['vehicle.read', 'vehicle.suspend']);
     // Reads branch A, declares only in branch B.

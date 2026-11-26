@@ -191,6 +191,11 @@ export default function VehicleDetailPage() {
     holds("vehicle.update") &&
     (!vehicle.isLegacyImport || vehicle.edit.right === "ANYTIME");
 
+  // Item 70 (VEH-46): an officer who records vehicles links a driver where none
+  // is linked, without spending the one edit. Never replaces one.
+  const canLinkDriver =
+    vehicle !== null && vehicle.driverLink === "LINK" && !canChangeDriver;
+
   // A tab is offered only where it has something for this officer.
   const offersSticker =
     vehicle !== null &&
@@ -499,6 +504,57 @@ export default function VehicleDetailPage() {
               <Detail label="Address" value={vehicle.owner?.address} />
             </DetailList>
           </Section>
+
+          {canLinkDriver ? (
+            <Section
+              title="Link a driver"
+              description="No member is linked to this vehicle. Link the member who drives it. This does not use your one edit, and once a driver is linked only an administrator can change it."
+            >
+              <MemberPicker
+                label="Member"
+                htmlFor="linkDriverId"
+                statuses="ACTIVE"
+                selectedId={driverId}
+                selectedLabel={driverLabel}
+                onSelect={(member) => {
+                  setDriverId(member.id);
+                  setDriverLabel(member.label);
+                }}
+                onClear={() => {
+                  setDriverId(null);
+                  setDriverLabel(null);
+                }}
+              />
+              <div>
+                <Button
+                  type="button"
+                  disabled={busy || driverId === null}
+                  onClick={() =>
+                    void act(async () => {
+                      try {
+                        await api.post(`/vehicles/${vehicle.id}/driver`, {
+                          memberId: driverId,
+                        });
+                      } catch (caught) {
+                        // The API's 409 is generic (Requirement 14.3).
+                        if (caught instanceof ApiError && caught.status === 409) {
+                          await mutate();
+                          throw new ApiError(
+                            409,
+                            "The driver was not linked. Someone may have linked one a moment ago, or the member is no longer active. The page now shows the vehicle as it is.",
+                            caught.requestId,
+                          );
+                        }
+                        throw caught;
+                      }
+                    }, "Driver linked")
+                  }
+                >
+                  Link driver
+                </Button>
+              </div>
+            </Section>
+          ) : null}
 
           {canCorrect ? (
             <Section
