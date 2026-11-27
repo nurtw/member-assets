@@ -59,6 +59,12 @@ export interface ExternalRequest extends Request {
   apiClient?: AuthenticatedApiClient;
   /** Proposal §14.3 — the id the System gave this request. */
   serverRequestId?: string;
+  /**
+   * Set by `requestLoggingMiddleware` when the caller sent no usable
+   * `X-Request-ID` and the one now in the header was minted. An external
+   * caller must send its own (Requirement 14.5), so the guard refuses then.
+   */
+  requestIdMinted?: boolean;
   /** Set by the route, read by `ExternalRequestLogInterceptor`. */
   externalOutcome?: ExternalOutcome;
 }

@@ -109,7 +109,10 @@ export function requestLoggingMiddleware(): RequestHandler {
     response: Response,
     next: NextFunction,
   ): void => {
-    const requestId = resolveRequestId(request.header('x-request-id'));
+    const supplied = request.header('x-request-id');
+    const requestId = resolveRequestId(supplied);
+    // The guard must still be able to tell that an external caller sent none.
+    request.requestIdMinted = requestId !== supplied;
     request.headers['x-request-id'] = requestId;
     response.setHeader('X-Request-Id', requestId);
 

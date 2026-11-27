@@ -527,6 +527,22 @@ describe('AuthorisationGuard', () => {
       );
     });
 
+    it('refuses a request whose only id was minted by the logging middleware', async () => {
+      // In production the middleware runs first and fills the header in; this
+      // let requests without an id through until 26 November 2026.
+      apiClients.authenticate.mockResolvedValue(client);
+      request.headers['x-request-id'] = 'minted-by-the-system';
+      (request as { requestIdMinted?: boolean }).requestIdMinted = true;
+
+      await expect(guard.canActivate(contextFor())).rejects.toThrow(
+        ValidationException,
+      );
+      expect(rateLimits.admit).not.toHaveBeenCalled();
+      expect(requestLog.record).toHaveBeenCalledWith(
+        expect.objectContaining({ resultClass: 'NO_REQUEST_ID', statusCode: 400 }),
+      );
+    });
+
     it('answers 429 with Retry-After when a limit refuses (criterion 7)', async () => {
       apiClients.authenticate.mockResolvedValue(client);
       rateLimits.admit.mockResolvedValue({

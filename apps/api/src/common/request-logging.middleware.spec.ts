@@ -4,6 +4,7 @@ import type { NextFunction, Response } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AuthenticatedRequest } from '../auth/authorisation.guard.js';
+import type { ExternalRequest } from '../auth/require-scope.decorator.js';
 import {
   redactUrl,
   requestLoggingMiddleware,
@@ -20,7 +21,7 @@ const TOKEN = `nurtw_abcdefgh_${'A'.repeat(43)}`;
  */
 describe('requestLoggingMiddleware', () => {
   let requestHeaders: Record<string, string>;
-  let request: AuthenticatedRequest;
+  let request: AuthenticatedRequest & ExternalRequest;
   let response: Response;
   let responseHeaders: Record<string, string>;
   // A workspace-root `tsc` run resolves a different `@types/express` copy
@@ -47,7 +48,7 @@ describe('requestLoggingMiddleware', () => {
       headers: requestHeaders,
       header: (name: string) => requestHeaders[name.toLowerCase()],
       ip: '203.0.113.7',
-    } as unknown as AuthenticatedRequest;
+    } as unknown as AuthenticatedRequest & ExternalRequest;
 
     const emitter = new EventEmitter();
     response = Object.assign(emitter, {
@@ -75,6 +76,8 @@ describe('requestLoggingMiddleware', () => {
 
     expect(requestHeaders['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     expect(responseHeaders['X-Request-Id']).toBe(requestHeaders['x-request-id']);
+    // So the guard can still refuse an external request that sent none.
+    expect(request.requestIdMinted).toBe(true);
   });
 
   it('echoes a caller-supplied request id instead of minting one', () => {
@@ -84,6 +87,7 @@ describe('requestLoggingMiddleware', () => {
 
     expect(requestHeaders['x-request-id']).toBe('caller-supplied-id');
     expect(responseHeaders['X-Request-Id']).toBe('caller-supplied-id');
+    expect(request.requestIdMinted).toBe(false);
   });
 
   it('logs at "log" level for a successful response', () => {

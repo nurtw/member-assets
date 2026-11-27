@@ -13,6 +13,7 @@ import { generateApiToken } from './../src/api-client/api-token.js';
 import { hashPassword } from './../src/auth/password-hashing.js';
 import { RequireScope } from './../src/auth/require-scope.decorator.js';
 import { AllExceptionsFilter } from './../src/common/all-exceptions.filter.js';
+import { requestLoggingMiddleware } from './../src/common/request-logging.middleware.js';
 import { RateLimitService } from './../src/rate-limit/rate-limit.service.js';
 
 /**
@@ -81,6 +82,9 @@ describe('Rate limiting and abuse detection (e2e)', () => {
       controllers: [ProbeController],
     }).compile();
     app = moduleFixture.createNestApplication();
+    // As main.ts does, first: it fills in a missing request id, and a request
+    // without one must still be refused (found live on 26 November 2026).
+    app.use(requestLoggingMiddleware());
     app.setGlobalPrefix('api/v1');
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();

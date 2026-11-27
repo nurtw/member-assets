@@ -180,6 +180,7 @@ start.
 | `DATABASE_URL` | Yes | Startup fails without it |
 | `PORT` | No | Default 3001 |
 | `CORS_ORIGINS` | No | Comma-separated; empty permits none |
+| `API_PUBLIC_URL` | On DigitalOcean | The API's own public address, without `/api/v1` (`https://member-assets-aa8oq.ondigitalocean.app`). The published API reference names it as the server; unset, it says `http://localhost:3001` |
 | `NODE_ENV` | No | `production` enables `secure` cookies |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | No | One run only, then remove |
 | `STICKER_SIGNING_SECRET` / `STICKER_SIGNING_KEY_ID` | From item 08 | Never reaches the web application or a QR payload |

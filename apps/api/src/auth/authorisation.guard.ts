@@ -226,8 +226,11 @@ export class AuthorisationGuard implements CanActivate {
     const request = http.getRequest<ExternalRequest>();
     const response = http.getResponse<Response>();
     const header = request.headers['x-request-id'];
-    const supplied = Array.isArray(header) ? header[0] : header;
-    const requestId = resolveRequestId(supplied);
+    const present = Array.isArray(header) ? header[0] : header;
+    // The logging middleware puts a minted id in the header of a request that
+    // came without one. That id is the System's, not the caller's.
+    const supplied = request.requestIdMinted ? undefined : present;
+    const requestId = resolveRequestId(present);
     const route = (request.route as { path?: string } | undefined)?.path;
     // The route pattern, never the URL: a query string is not logged.
     const endpoint = `${request.method} ${route ?? request.path}`;

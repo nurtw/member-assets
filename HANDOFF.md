@@ -10,6 +10,10 @@ control, docs, plans, commits, and fixtures; the previous operator is never name
 
 Items 69 to 72 are pushed and live, and Neon is seeded for them. A fix to item 69 found in
 the local click-through (`plate-check-step.tsx`: the step resets after a link) is pushed.
+A live test with an organisation's token (27 November) found an external request without
+`X-Request-ID` accepted: the logging middleware minted one before the guard looked. Fixed
+(`requestIdMinted`); `rate-limit.e2e-spec.ts` now mounts that middleware. `API_PUBLIC_URL`
+set on DigitalOcean, so the published reference names the live server.
 
 ## Active roadmap item
 
