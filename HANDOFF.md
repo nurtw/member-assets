@@ -14,6 +14,9 @@ A live test with an organisation's token (27 November) found an external request
 `X-Request-ID` accepted: the logging middleware minted one before the guard looked. Fixed
 (`requestIdMinted`); `rate-limit.e2e-spec.ts` now mounts that middleware. `API_PUBLIC_URL`
 set on DigitalOcean, so the published reference names the live server.
+The docs page is now for signed-in organisations only (owner, 27 November): the route list
+moved to `GET /portal/docs/integration.json`, and `/docs` asks anyone else to sign in.
+`CLAUDE.md` "The docs page (item 54)" has the rules. Not yet clicked through in a browser.
 
 ## Active roadmap item
 

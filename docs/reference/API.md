@@ -28,10 +28,12 @@ pnpm --filter api docs:openapi
 A running instance serves it in two parts (item 54, the owner's direction of 19 October
 2026):
 
-- **`GET /api/v1/docs/integration.json` is public.** It describes the routes an approved
-  outside organisation calls, those that name a scope, and nothing else. The public docs
-  page, `/docs` on the web application, is built on it, and says in words what §10 to §12
-  say here.
+- **`GET /api/v1/portal/docs/integration.json` needs an organisation signed in to the
+  portal** (since 27 November 2026; before then it was public, at
+  `/api/v1/docs/integration.json`). It describes the routes an approved outside
+  organisation calls, those that name a scope, and nothing else. The docs page, `/docs` on
+  the web application, is built on it, says in words what §10 to §12 say here, and asks
+  anyone not signed in to sign in to the portal.
 - **`GET /api/v1/docs/openapi.json` needs `docs.read_internal`.** It maps every route and the
   permission it needs, which is what someone probing the API would otherwise have to learn.
   The permission is in no role: the super administrator holds it, and grants it to whom they

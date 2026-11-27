@@ -12,8 +12,10 @@ import { AllExceptionsFilter } from './../src/common/all-exceptions.filter.js';
  * The API reference, in two parts (item 54, the owner's direction of 19
  * October 2026).
  *
- * - The integration reference is public: an organisation reads it before it
- *   has a token. It describes the routes that name a scope, and nothing else.
+ * - The integration reference is for a signed-in organisation (the owner's
+ *   direction of 27 November 2026; it was public until then), at
+ *   `/portal/docs/integration.json`. It describes the routes that name a
+ *   scope, and nothing else.
  * - The whole map of routes, with what each requires, goes only to a holder
  *   of `docs.read_internal`. An officer who holds other permissions, even one
  *   who may read every organisation, is refused it.
@@ -31,6 +33,7 @@ describe('API reference access (e2e)', () => {
   let server: ReturnType<INestApplication['getHttpServer']>;
   let officer: string;
   let reader: string;
+  let organisation: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -46,6 +49,7 @@ describe('API reference access (e2e)', () => {
     await cleanUp();
     officer = await signInWith('officer', ['organisation.read', 'user.read']);
     reader = await signInWith('reader', ['docs.read_internal']);
+    organisation = await signInOrganisation();
   });
 
   afterAll(async () => {
@@ -54,12 +58,29 @@ describe('API reference access (e2e)', () => {
     await prisma.$disconnect();
   });
 
-  it('gives anyone the integration reference, and only the routes that name a scope', async () => {
+  it('refuses the integration reference to a visitor and to an officer', async () => {
+    for (const cookie of [null, officer, reader]) {
+      const pending = request(server).get('/api/v1/portal/docs/integration.json');
+      if (cookie) pending.set('Cookie', cookie);
+      const response = await pending.expect(401);
+      expect(response.body.paths).toBeUndefined();
+    }
+  });
+
+  it('no longer answers at the old public address', async () => {
     const response = await request(server)
       .get('/api/v1/docs/integration.json')
+      .expect(404);
+    expect(response.body.paths).toBeUndefined();
+  });
+
+  it('gives a signed-in organisation the integration reference, and only the routes that name a scope', async () => {
+    const response = await request(server)
+      .get('/api/v1/portal/docs/integration.json')
+      .set('Cookie', organisation)
       .expect(200);
 
-    expect(response.headers['cache-control']).toBe('public, max-age=300');
+    expect(response.headers['cache-control']).toBe('private, max-age=300');
     expect(response.body.info.title).toBe('NURTW Verification API');
     const paths = Object.keys(response.body.paths).sort();
     expect(paths).toEqual([
@@ -149,7 +170,48 @@ describe('API reference access (e2e)', () => {
     return (Array.isArray(raw) ? raw[0]! : raw!).split(';')[0]!;
   }
 
+  /** An organisation that has applied, signed in to the portal. */
+  async function signInOrganisation(): Promise<string> {
+    const email = `portal.${TAG}@nurtw.test`;
+    const client = await prisma.apiClient.create({
+      data: {
+        organisationName: `Docs fixture ${TAG}`,
+        businessPurpose: 'e2e fixture',
+        technicalContactName: 'Docs fixture',
+        technicalContactEmail: email,
+      },
+    });
+    await prisma.portalAccount.create({
+      data: {
+        apiClientId: client.id,
+        email,
+        fullName: 'Docs fixture',
+        passwordHash: await hashPassword(PASSWORD),
+      },
+    });
+    const response = await request(server)
+      .post('/api/v1/portal/login')
+      .send({ email, password: PASSWORD })
+      .expect(200);
+    const raw = response.headers['set-cookie'];
+    const setCookie = Array.isArray(raw) ? raw[0]! : raw!;
+    return setCookie.split(';')[0]!;
+  }
+
   async function cleanUp(): Promise<void> {
+    const clients = await prisma.apiClient.findMany({
+      where: { organisationName: { contains: TAG } },
+      select: { id: true },
+    });
+    const clientIds = clients.map((client) => client.id);
+    await prisma.auditEvent.deleteMany({
+      where: { actorApiClientId: { in: clientIds } },
+    });
+    // Sessions go with the account, and the account with the organisation.
+    await prisma.portalAccount.deleteMany({
+      where: { apiClientId: { in: clientIds } },
+    });
+    await prisma.apiClient.deleteMany({ where: { id: { in: clientIds } } });
     const users = await prisma.user.findMany({
       where: { email: { contains: TAG } },
       select: { id: true },

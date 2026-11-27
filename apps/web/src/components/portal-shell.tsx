@@ -16,10 +16,13 @@ export function PortalFrame({
   title,
   children,
   wide = false,
+  docsLink = true,
 }: {
   title: string;
   children: ReactNode;
   wide?: boolean;
+  /** Off on the docs page's own sign-in prompt, which would link to itself. */
+  docsLink?: boolean;
 }) {
   return (
     <main className="relative isolate flex min-h-full flex-1 items-start justify-center px-4 py-10">
@@ -36,13 +39,15 @@ export function PortalFrame({
           <UnionRule className="mt-3 justify-center" />
         </div>
         {children}
-        <p className="mt-6 text-center text-xs text-faint-foreground">
-          How the verification API works:{" "}
-          <Link href="/docs" className="underline underline-offset-2">
-            the API documentation
-          </Link>
-          .
-        </p>
+        {docsLink ? (
+          <p className="mt-6 text-center text-xs text-faint-foreground">
+            How the verification API works:{" "}
+            <Link href="/docs" className="underline underline-offset-2">
+              the API documentation
+            </Link>
+            , once you have signed in.
+          </p>
+        ) : null}
       </div>
     </main>
   );

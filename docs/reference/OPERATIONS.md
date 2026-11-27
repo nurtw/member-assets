@@ -642,19 +642,22 @@ hours, pays it into dues as they fall, so a member who sends two months' levy at
 the second month paid within six hours of it falling due. The order dues are paid in is the
 `payments.dedicated_account.allocation_order` setting, `OLDEST_FIRST` as PAY-12 answered.
 
-### The public docs page
+### The docs page
 
 `/docs` on the web application (item 54) tells an outside organisation how to use the
-verification API. Anyone may open it; send an organisation there before it applies.
+verification API. Since 27 November 2026 it is for organisations signed in to the portal
+(it is in the portal's menu), and anyone else is asked to sign in. An organisation applies
+first, then reads it with the portal account its application created.
 
-- **Its routes come from the API** (`GET /api/v1/docs/integration.json`, public): the routes
-  that name a scope, and nothing else. A route that is not external cannot appear on it.
+- **Its routes come from the API** (`GET /api/v1/portal/docs/integration.json`, for a
+  portal session): the routes that name a scope, and nothing else. A route that is not
+  external cannot appear on it.
 - **The whole map of routes appears only for a holder of `docs.read_internal`.** The super
   administrator holds it once `db:seed` has run after the release that added it. To show it
   to someone else, grant them the permission on Settings → Officers; take it away the same
   way. Nobody else's browser receives the map.
-- If the routes do not load, the API is asleep or down (GOV-02): the rest of the page still
-  reads.
+- If the API cannot be reached, the page says the documentation could not be loaded and
+  shows nothing else: who may read it is the API's answer.
 
 ### Text messages to members
 

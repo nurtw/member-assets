@@ -140,11 +140,10 @@ describe('API reference (e2e)', () => {
     // the form is addressed to and until when, answers every closed link
     // alike, and is limited per address. An invitation confirms nobody.
     //
-    // The integration reference (item 54) is public because an organisation
-    // reads it before it has a token. It describes only the routes that name a
-    // scope; the whole map of routes needs `docs.read_internal`.
+    // The integration reference (item 54) is not public: since the owner's
+    // direction of 27 November 2026 it is a portal route, for a signed-in
+    // organisation.
     expect(publicRoutes).toEqual([
-      'GET /api/v1/docs/integration.json',
       'GET /api/v1/health',
       'GET /api/v1/health/live',
       'GET /api/v1/media/:id/content',
@@ -172,7 +171,10 @@ describe('API reference (e2e)', () => {
       .map((route) => `${route.method.toUpperCase()} ${route.path} ${route.portal}`)
       .sort();
 
+    // The integration reference reads no record: it is the same document for
+    // every organisation, the routes that name a scope.
     expect(portal).toEqual([
+      'GET /api/v1/portal/docs/integration.json READY',
       'GET /api/v1/portal/me OWN',
       'GET /api/v1/portal/tokens READY',
       'GET /api/v1/portal/usage READY',
@@ -307,7 +309,7 @@ describe('API reference (e2e)', () => {
     expect(serialised).not.toMatch(/tokenHash|token_hash/);
   });
 
-  describe('the integration reference, which anyone may read (item 54)', () => {
+  describe('the integration reference, for a signed-in organisation (item 54)', () => {
     const integration = () =>
       openApi.getIntegrationDocument() as {
         paths: Record<string, Record<string, { security?: unknown[] }>>;

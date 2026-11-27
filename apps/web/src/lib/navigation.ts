@@ -30,7 +30,8 @@ export type NavIcon =
   | "roles"
   | "security"
   | "account"
-  | "usage";
+  | "usage"
+  | "docs";
 
 export interface NavItem {
   href: string;
@@ -260,6 +261,13 @@ export const PORTAL_NAVIGATION: readonly NavGroup[] = [
         href: "/portal/account",
         label: "Account",
         icon: "account",
+        permissions: [],
+      },
+      // The docs are for a signed-in organisation (27 November 2026).
+      {
+        href: "/docs",
+        label: "API documentation",
+        icon: "docs",
         permissions: [],
       },
     ],

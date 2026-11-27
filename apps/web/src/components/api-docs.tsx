@@ -14,8 +14,9 @@ import {
   UnionRule,
 } from "@/components/shell/identity";
 import { ThemeButton } from "@/components/shell/theme";
+import { PortalFrame } from "@/components/portal-shell";
 import { Notice, Select, TextInput, buttonVariants } from "@/components/ui";
-import { fetcher } from "@/lib/api";
+import { ApiError, fetcher } from "@/lib/api";
 import {
   READ_INTERNAL_DOCS,
   accessLabel,
@@ -31,18 +32,21 @@ import {
 import { cn } from "@/lib/cn";
 
 /**
- * The public docs page (item 54, the owner's direction of 19 October 2026).
+ * The docs page (item 54): how an approved organisation uses the verification
+ * API. Since the owner's direction of 27 November 2026 it is for a signed-in
+ * organisation, and for a holder of `docs.read_internal`; anyone else is asked
+ * to sign in to the portal (`DocsSignIn`).
  *
- * Anyone may read it: how an approved organisation uses the verification API.
- * Its words are what `docs/reference/API.md` already gives integrators, and
- * its routes come from the API's public integration reference, so the page
- * cannot describe a route that does not exist.
+ * **Who may read it is the API's decision.** An organisation's routes come from
+ * `GET /portal/docs/integration.json`, which needs a portal session. A holder
+ * of `docs.read_internal` gets the whole map from `GET /docs/openapi.json`, and
+ * the page takes from it the routes that name a scope. Nothing is shown until
+ * one of the two has answered.
  *
- * **The page holds nothing sensitive.** The whole map of routes, with what each
- * requires, is fetched only for a session that holds `docs.read_internal` (the
- * super administrator, and whoever they grant it to), and the API checks that
- * again before it answers. A visitor's browser never receives it, so there is
- * nothing in this code to find.
+ * **The page holds nothing sensitive.** Its words are what
+ * `docs/reference/API.md` already gives integrators. The whole map of routes,
+ * with what each requires, is fetched only for a session that holds
+ * `docs.read_internal`, and the API checks that again before it answers.
  */
 
 interface MeResponse {
@@ -106,15 +110,21 @@ const TOTAL_EXAMPLE = `{
   "verified_at": "…"
 }`;
 
-export function ApiDocs({ signedIn }: { signedIn: boolean }) {
+export function ApiDocs({
+  officerSignedIn,
+  portalSignedIn,
+}: {
+  officerSignedIn: boolean;
+  portalSignedIn: boolean;
+}) {
+  // Each is asked only where its session cookie is present.
   const integration = useSWR<OpenApiDocument>(
-    "/docs/integration.json",
+    portalSignedIn ? "/portal/docs/integration.json" : null,
     fetcher<OpenApiDocument>,
-    { revalidateOnFocus: false },
+    { revalidateOnFocus: false, shouldRetryOnError: false },
   );
-  // Asked only where a session cookie is present; a visitor asks nothing.
   const me = useSWR<MeResponse>(
-    signedIn ? "/auth/me" : null,
+    officerSignedIn ? "/auth/me" : null,
     fetcher<MeResponse>,
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
@@ -129,12 +139,43 @@ export function ApiDocs({ signedIn }: { signedIn: boolean }) {
   );
 
   const operations = useMemo(
-    () => (integration.data ? operationsOf(integration.data) : []),
-    [integration.data],
+    () =>
+      integration.data
+        ? operationsOf(integration.data)
+        : internal.data
+          ? operationsOf(internal.data).filter(
+              (operation) => operation.access.kind === "scope",
+            )
+          : [],
+    [integration.data, internal.data],
   );
   const sections: (readonly [string, string])[] = internalAllowed
     ? [...SECTIONS, ["internal", "Internal reference"]]
     : [...SECTIONS];
+
+  const deciding =
+    (portalSignedIn && integration.isLoading) ||
+    (officerSignedIn && me.isLoading) ||
+    (internalAllowed && internal.isLoading);
+  if (deciding) {
+    return (
+      <main className="flex min-h-dvh flex-1">
+        <UnionLoader label="Loading…" />
+      </main>
+    );
+  }
+  if (!integration.data && !(internalAllowed && internal.data)) {
+    // A refusal means no session, or one that has ended. Anything else is the
+    // System, which may be starting up after a quiet spell.
+    const refused = (error: unknown) =>
+      !error ||
+      (error instanceof ApiError && [401, 403].includes(error.status));
+    return (
+      <DocsSignIn
+        failed={!refused(integration.error) || !refused(internal.error)}
+      />
+    );
+  }
 
   return (
     <div className="relative isolate flex min-h-dvh flex-1 flex-col lg:px-9">
@@ -332,20 +373,11 @@ export function ApiDocs({ signedIn }: { signedIn: boolean }) {
                 Read from the running API, so this list is the API as it is.
                 Each route needs its own scope.
               </p>
-              {integration.error ? (
-                <Notice tone="caution" title="The routes could not be loaded">
-                  The System may be starting up after a quiet spell. Try again
-                  in a minute.
-                </Notice>
-              ) : !integration.data ? (
-                <UnionLoader compact label="Loading the routes…" />
-              ) : (
-                <div className="grid gap-5">
-                  {operations.map((operation) => (
-                    <Endpoint key={operation.id} operation={operation} />
-                  ))}
-                </div>
-              )}
+              <div className="grid gap-5">
+                {operations.map((operation) => (
+                  <Endpoint key={operation.id} operation={operation} />
+                ))}
+              </div>
             </DocSection>
 
             <DocSection id="answers" title="Answers">
@@ -532,6 +564,42 @@ export function ApiDocs({ signedIn }: { signedIn: boolean }) {
         <RoadStrip />
       </footer>
     </div>
+  );
+}
+
+/**
+ * What anyone without a session sees: the documentation is for organisations
+ * that have signed in to the portal.
+ */
+export function DocsSignIn({ failed = false }: { failed?: boolean }) {
+  return (
+    <PortalFrame title="API documentation" docsLink={false}>
+      <div className="grid gap-4 rounded-xl border border-line bg-surface p-6 shadow-card">
+        {failed ? (
+          <Notice tone="caution" title="The documentation could not be loaded">
+            The System may be starting up after a quiet spell. Try again in a
+            minute.
+          </Notice>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            The documentation for the NURTW Verification API is for
+            organisations. Sign in to the organisation portal to read it. An
+            organisation without an account applies first.
+          </p>
+        )}
+        <div className="flex flex-wrap gap-3">
+          <Link href="/portal/login" className={buttonVariants()}>
+            Sign in to the portal
+          </Link>
+          <Link
+            href="/portal/apply"
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            Apply for access
+          </Link>
+        </div>
+      </div>
+    </PortalFrame>
   );
 }
 

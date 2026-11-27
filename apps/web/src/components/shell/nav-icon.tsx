@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   BookUser,
   Building2,
   Bus,
@@ -46,4 +47,5 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   security: ShieldCheck,
   account: UserRound,
   usage: ChartColumn,
+  docs: BookOpen,
 };

@@ -9512,22 +9512,6 @@
         }
       }
     },
-    "/api/v1/docs/integration.json": {
-      "get": {
-        "summary": "Retrieve the OpenAPI 3.1 description of the verification API.",
-        "description": "The routes an approved outside organisation calls, each named with the scope it needs, and nothing else. The public docs page is built on it.\n\n**Authentication:** none. This route is deliberately public.",
-        "operationId": "DocsController_integration",
-        "tags": [
-          "Docs"
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response."
-          }
-        },
-        "security": []
-      }
-    },
     "/api/v1/docs/openapi.json": {
       "get": {
         "summary": "Retrieve the OpenAPI 3.1 description of this API.",
@@ -20266,6 +20250,134 @@
           }
         },
         "security": []
+      }
+    },
+    "/api/v1/portal/docs/integration.json": {
+      "get": {
+        "summary": "Retrieve the OpenAPI 3.1 description of the verification API.",
+        "description": "The routes an approved outside organisation calls, each named with the scope it needs, and nothing else. For a signed-in organisation; the docs page is built on it.\n\n**Portal account required.** Authenticated by the organisation portal’s own session.",
+        "operationId": "PortalDocsController_integration",
+        "tags": [
+          "PortalDocs"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response."
+          },
+          "401": {
+            "description": "No valid portal session cookie was presented.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Deliberately uninformative. Correlate the requestId with the server log for detail."
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "array",
+                          "description": "Field-level validation failures. Present only on a rejected request body, and describing only the request the caller sent.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The portal account is still on a temporary password, which must be changed first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Deliberately uninformative. Correlate the requestId with the server log for detail."
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "array",
+                          "description": "Field-level validation failures. Present only on a rejected request body, and describing only the request the caller sent.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ]
       }
     },
     "/api/v1/portal/invitations/{code}": {
