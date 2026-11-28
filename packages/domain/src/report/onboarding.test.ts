@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   ONBOARDING_MAX_DAYS,
   countOnboarded,
+  countStickersAssigned,
   firstAttachments,
   lagosDay,
   lagosDayBegins,
   readDayRange,
+  readOfficerRange,
+  shareOf,
   tallyOnboarding,
 } from './onboarding.js';
 
@@ -203,5 +206,58 @@ describe('countOnboarded', () => {
       ]),
     ).toEqual({ total: 3, imported: 2, added: 1 });
     expect(countOnboarded([])).toEqual({ total: 0, imported: 0, added: 0 });
+  });
+});
+
+describe('countStickersAssigned', () => {
+  it('counts every sticker, replacements included, imported and added beneath', () => {
+    expect(
+      countStickersAssigned([
+        { group: 'IMPORTED' },
+        { group: 'ADDED' },
+        // A replacement on a vehicle already onboarded still counts.
+        { group: 'ADDED' },
+      ]),
+    ).toEqual({ total: 3, imported: 1, added: 2 });
+  });
+
+  it('is nothing for no stickers', () => {
+    expect(countStickersAssigned([])).toEqual({ total: 0, imported: 0, added: 0 });
+  });
+});
+
+describe('readOfficerRange', () => {
+  const now = new Date('2026-11-28T10:00:00.000Z');
+
+  it('reads no days as since the start, to today', () => {
+    expect(readOfficerRange({}, now)).toEqual({
+      ok: true,
+      from: null,
+      to: '2026-11-28',
+      starts: null,
+      ends: new Date('2026-11-28T23:00:00.000Z'),
+    });
+  });
+
+  it('has no limit on length', () => {
+    const range = readOfficerRange({ from: '2025-01-01', to: '2026-11-28' }, now);
+    expect(range.ok).toBe(true);
+  });
+
+  it('refuses days that are not real, or the wrong way round', () => {
+    expect(readOfficerRange({ from: '2026-02-30' }, now)).toEqual({
+      ok: false,
+      reason: 'FORMAT',
+    });
+    expect(
+      readOfficerRange({ from: '2026-11-10', to: '2026-11-09' }, now),
+    ).toEqual({ ok: false, reason: 'ORDER' });
+  });
+});
+
+describe('shareOf', () => {
+  it('is the part of the whole, and nothing of nothing', () => {
+    expect(shareOf(1, 4)).toBe(0.25);
+    expect(shareOf(0, 0)).toBe(0);
   });
 });

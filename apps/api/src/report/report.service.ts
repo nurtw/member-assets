@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   AddedVehicle,
   AddedVehiclesQuery,
@@ -11,12 +15,18 @@ import type {
   OnboardingReport,
   OnboardingReportQuery,
   OwnWork,
+  OfficerHistory,
+  OfficerHistoryQuery,
+  OfficerHistoryRow,
+  OfficerRecords,
+  OfficerRecordsQuery,
   OwnWorkQuery,
   StickerOriginCounts,
   VehicleCounts,
 } from '@nurtw/contracts';
 import {
   countOnboarded,
+  countStickersAssigned,
   decidePermission,
   firstAttachments,
   lagosDay,
@@ -24,11 +34,14 @@ import {
   listEffectivePermissions,
   outermostScopes,
   readDayRange,
+  readOfficerRange,
+  shareOf,
   stickerOrigin,
   stickerOriginGroup,
   tallyOnboarding,
   type OnboardingEvent,
   type PermissionAssignments,
+  type StickerAssigned,
   type StickerAttachment,
 } from '@nurtw/domain';
 import type { Prisma } from '@prisma/client';
@@ -37,6 +50,8 @@ import { PermissionService } from '../auth/permission.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const DAY_MS = 86_400_000;
+/** Records on one page of an officer's records (item 75). */
+const OFFICER_RECORDS_PAGE = 50;
 
 /**
  * Counts and lists for officers (roadmap items 64 to 67, `QUESTIONS.md` VEH-41,
@@ -637,7 +652,7 @@ export class ReportService {
     const starts = lagosDayBegins(day);
     const ends = new Date(starts.getTime() + DAY_MS);
 
-    const [user, attachments, membersTotal, membersOnDay, recorded] =
+    const [user, attachments, membersTotal, membersOnDay, recorded, stickers] =
       await Promise.all([
         this.prisma.user.findUniqueOrThrow({
           where: { id: userId },
@@ -662,8 +677,13 @@ export class ReportService {
           },
           select: { subjectId: true },
         }),
+        // Item 74 (GOV-28): every sticker they attached, replacements included.
+        this.stickersAssigned({ attachedByUserId: userId }),
       ]);
 
+    const stickersOnDay = stickers.filter(
+      (row) => row.at >= starts && row.at < ends,
+    );
     const mine = firstAttachments(attachments).filter(
       (row) => row.officerId === userId,
     );
@@ -684,14 +704,358 @@ export class ReportService {
       total: {
         vehiclesOnboarded: countOnboarded(mine),
         membersRegistered: membersTotal,
+        stickersAssigned: countStickersAssigned(stickers),
       },
       day,
       onDay: {
         vehiclesOnboarded: countOnboarded(onDay),
         membersRegistered: membersOnDay,
+        stickersAssigned: countStickersAssigned(stickersOnDay),
       },
       awaitingSticker,
     };
+  }
+
+  // --- Item 75: each officer's work from the start to date (GOV-29) ---------------
+
+  /**
+   * One row per officer, for any range, "since the start" included: vehicles
+   * onboarded (legacy and new) and that officer's share of all onboarded, vehicles
+   * recorded, members registered, and stickers assigned (imported register and new
+   * stock). The same rules as the onboarding report, over the records inside the
+   * caller's `report.read` scope; it reads no contact detail and says nothing of
+   * declaring.
+   */
+  async officerHistory(
+    userId: string,
+    query: OfficerHistoryQuery,
+    now: Date = new Date(),
+  ): Promise<OfficerHistory> {
+    const range = readOfficerRange(query, now);
+    if (!range.ok) {
+      throw new BadRequestException();
+    }
+    const scopes = this.scopesHolding(
+      await this.permissions.loadAssignments(userId),
+      'report.read',
+    );
+    const between = this.officerBetween(range);
+    const inRange = (at: Date) =>
+      (range.starts === null || at >= range.starts) && at < range.ends;
+
+    const [applications, recorded, attachments, stickers] = await Promise.all([
+      this.prisma.membershipApplication.findMany({
+        where: {
+          createdByUserId: { not: null },
+          createdAt: between,
+          member: this.memberScope(scopes),
+        },
+        select: { createdByUserId: true },
+      }),
+      this.prisma.auditEvent.findMany({
+        where: {
+          action: 'vehicle.record',
+          actorUserId: { not: null },
+          createdAt: between,
+          organisation: {
+            OR: scopes.map((scope) => ({ path: { startsWith: scope } })),
+          },
+        },
+        select: { actorUserId: true },
+      }),
+      // Every attachment of a vehicle with one in the range, so a replacement of a
+      // vehicle onboarded earlier is not counted as an onboarding.
+      this.attachments({
+        AND: [
+          this.vehicleScope(scopes),
+          { stickers: { some: { attachedAt: between } } },
+        ],
+      }),
+      this.stickersAssigned({
+        attachedAt: between,
+        vehicle: this.vehicleScope(scopes),
+      }),
+    ]);
+    const onboardings = firstAttachments(attachments).filter((row) =>
+      inRange(row.at),
+    );
+
+    type Tally = {
+      onboarded: StickerAttachment[];
+      recorded: number;
+      registered: number;
+      stickers: StickerAssigned[];
+    };
+    const tallies = new Map<string, Tally>();
+    const tallyOf = (officerId: string): Tally => {
+      let tally = tallies.get(officerId);
+      if (!tally) {
+        tally = { onboarded: [], recorded: 0, registered: 0, stickers: [] };
+        tallies.set(officerId, tally);
+      }
+      return tally;
+    };
+    for (const row of applications) tallyOf(row.createdByUserId!).registered += 1;
+    for (const row of recorded) tallyOf(row.actorUserId!).recorded += 1;
+    for (const row of onboardings) {
+      if (row.officerId) tallyOf(row.officerId).onboarded.push(row);
+    }
+    for (const row of stickers) {
+      if (row.officerId) tallyOf(row.officerId).stickers.push(row);
+    }
+
+    const officers = await this.prisma.user.findMany({
+      where: { id: { in: [...tallies.keys()] } },
+      select: { id: true, fullName: true },
+    });
+    const nameOf = new Map(officers.map((o) => [o.id, o.fullName]));
+    const allOnboarded = onboardings.filter((row) => row.officerId !== null);
+
+    const rows: OfficerHistoryRow[] = [...tallies.entries()]
+      .map(([officerId, tally]) => ({
+        officer: { id: officerId, name: nameOf.get(officerId) ?? 'Unknown' },
+        vehiclesOnboarded: countOnboarded(tally.onboarded),
+        share: shareOf(tally.onboarded.length, allOnboarded.length),
+        vehiclesRecorded: tally.recorded,
+        membersRegistered: tally.registered,
+        stickersAssigned: countStickersAssigned(tally.stickers),
+      }))
+      .sort(
+        (a, b) =>
+          b.vehiclesOnboarded.total - a.vehiclesOnboarded.total ||
+          a.officer.name.localeCompare(b.officer.name),
+      );
+
+    return {
+      from: range.from,
+      to: range.to,
+      rows,
+      totals: {
+        vehiclesOnboarded: countOnboarded(allOnboarded),
+        vehiclesRecorded: recorded.length,
+        membersRegistered: applications.length,
+        stickersAssigned: countStickersAssigned(
+          stickers.filter((row) => row.officerId !== null),
+        ),
+      },
+    };
+  }
+
+  /**
+   * The records behind one officer's counts, within the caller's `report.read`
+   * scope: the vehicles they onboarded or the members they registered, newest first,
+   * a page at a time. No owner, telephone, address, or chassis number is selected.
+   * An officer with nothing in the caller's area, and one that does not exist,
+   * answer the same 404, so the list names nobody the caller could not see.
+   */
+  async officerRecords(
+    userId: string,
+    officerId: string,
+    query: OfficerRecordsQuery,
+    now: Date = new Date(),
+  ): Promise<OfficerRecords> {
+    const range = readOfficerRange(query, now);
+    if (!range.ok) {
+      throw new BadRequestException();
+    }
+    const scopes = this.scopesHolding(
+      await this.permissions.loadAssignments(userId),
+      'report.read',
+    );
+    const officer = await this.prisma.user.findUnique({
+      where: { id: officerId },
+      select: { id: true, fullName: true },
+    });
+    const [anyMember, anySticker] = officer
+      ? await Promise.all([
+          this.prisma.membershipApplication.count({
+            where: { createdByUserId: officerId, member: this.memberScope(scopes) },
+          }),
+          this.prisma.sticker.count({
+            where: {
+              attachedByUserId: officerId,
+              attachedAt: { not: null },
+              vehicle: this.vehicleScope(scopes),
+            },
+          }),
+        ])
+      : [0, 0];
+    if (!officer || (anyMember === 0 && anySticker === 0)) {
+      throw new NotFoundException();
+    }
+
+    const between = this.officerBetween(range);
+    const skip = (query.page - 1) * OFFICER_RECORDS_PAGE;
+    const base = {
+      officer: { id: officer.id, name: officer.fullName },
+      from: range.from,
+      to: range.to,
+      kind: query.kind,
+      page: query.page,
+      pageSize: OFFICER_RECORDS_PAGE,
+    };
+
+    if (query.kind === 'members') {
+      const where = {
+        createdByUserId: officerId,
+        createdAt: between,
+        member: this.memberScope(scopes),
+      } satisfies Prisma.MembershipApplicationWhereInput;
+      const [total, rows] = await Promise.all([
+        this.prisma.membershipApplication.count({ where }),
+        this.prisma.membershipApplication.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: OFFICER_RECORDS_PAGE,
+          select: {
+            createdAt: true,
+            member: {
+              select: {
+                id: true,
+                surname: true,
+                firstName: true,
+                membershipNumber: true,
+              },
+            },
+          },
+        }),
+      ]);
+      return {
+        ...base,
+        total,
+        members: rows.flatMap((row) =>
+          row.member
+            ? [
+                {
+                  id: row.member.id,
+                  name: `${row.member.surname}, ${row.member.firstName}`,
+                  membershipNumber: row.member.membershipNumber,
+                  registeredAt: row.createdAt.toISOString(),
+                },
+              ]
+            : [],
+        ),
+      };
+    }
+
+    const inRange = (at: Date) =>
+      (range.starts === null || at >= range.starts) && at < range.ends;
+    const onboarded = firstAttachments(
+      await this.attachments({
+        AND: [
+          this.vehicleScope(scopes),
+          { stickers: { some: { attachedByUserId: officerId } } },
+        ],
+      }),
+    )
+      .filter((row) => row.officerId === officerId && inRange(row.at))
+      .sort((a, b) => b.at.getTime() - a.at.getTime());
+    const page = onboarded.slice(skip, skip + OFFICER_RECORDS_PAGE);
+    const ids = page.map((row) => row.vehicleId);
+
+    const [vehicles, theirStickers] = await Promise.all([
+      this.prisma.vehicle.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          plateNumberDisplay: true,
+          isLegacyImport: true,
+          vehicleCategory: { select: { label: true } },
+        },
+      }),
+      this.prisma.sticker.findMany({
+        where: {
+          vehicleId: { in: ids },
+          attachedByUserId: officerId,
+          attachedAt: { not: null },
+        },
+        orderBy: { attachedAt: 'asc' },
+        select: {
+          vehicleId: true,
+          legacyBarcode: true,
+          registeredPlateNormalized: true,
+          stockAddedAt: true,
+        },
+      }),
+    ]);
+    const vehicleOf = new Map(vehicles.map((v) => [v.id, v]));
+    const firstStickerOf = new Map<string, (typeof theirStickers)[number]>();
+    for (const sticker of theirStickers) {
+      if (sticker.vehicleId && !firstStickerOf.has(sticker.vehicleId)) {
+        firstStickerOf.set(sticker.vehicleId, sticker);
+      }
+    }
+
+    return {
+      ...base,
+      total: onboarded.length,
+      vehicles: page.flatMap((row) => {
+        const vehicle = vehicleOf.get(row.vehicleId);
+        if (!vehicle) return [];
+        const sticker = firstStickerOf.get(row.vehicleId);
+        const origin = sticker
+          ? stickerOrigin({
+              isLegacyBarcode: sticker.legacyBarcode !== null,
+              registeredPlateNormalized: sticker.registeredPlateNormalized,
+              inStock: sticker.stockAddedAt !== null,
+            })
+          : null;
+        return [
+          {
+            id: vehicle.id,
+            plate: vehicle.plateNumberDisplay,
+            category: vehicle.vehicleCategory?.label ?? null,
+            imported: vehicle.isLegacyImport,
+            onboardedAt: row.at.toISOString(),
+            stickerOrigin: origin === null ? 'ADDED' : stickerOriginGroup(origin),
+          },
+        ];
+      }),
+    };
+  }
+
+  /** The instants an officer range covers, open at the start for "since the start". */
+  private officerBetween(range: {
+    starts: Date | null;
+    ends: Date;
+  }): Prisma.DateTimeFilter {
+    return range.starts === null
+      ? { lt: range.ends }
+      : { gte: range.starts, lt: range.ends };
+  }
+
+  /**
+   * Every sticker attached that matches, each with who attached it and its origin
+   * group (items 74 and 75, GOV-28, GOV-29). A replacement is a sticker of its own.
+   */
+  private async stickersAssigned(
+    where: Prisma.StickerWhereInput,
+  ): Promise<(StickerAssigned & { officerId: string | null })[]> {
+    const rows = await this.prisma.sticker.findMany({
+      where: {
+        AND: [where, { attachedAt: { not: null }, vehicleId: { not: null } }],
+      },
+      select: {
+        attachedAt: true,
+        attachedByUserId: true,
+        legacyBarcode: true,
+        registeredPlateNormalized: true,
+        stockAddedAt: true,
+      },
+    });
+    return rows.map((row) => {
+      const origin = stickerOrigin({
+        isLegacyBarcode: row.legacyBarcode !== null,
+        registeredPlateNormalized: row.registeredPlateNormalized,
+        inStock: row.stockAddedAt !== null,
+      });
+      return {
+        at: row.attachedAt!,
+        officerId: row.attachedByUserId,
+        group: origin === null ? 'ADDED' : stickerOriginGroup(origin),
+      };
+    });
   }
 
   /** Every sticker attachment of the vehicles that match, for `firstAttachments`. */

@@ -1429,8 +1429,10 @@ describe('Vehicle declaration (e2e)', () => {
       await amend('editor', vehicle.id, {
         plateNumberDisplay: plate('IE6X'),
       }).expect(403);
+      // Another branch is refused. A unit beneath its own branch is allowed
+      // since item 73 (VEH-48), and is tested there.
       await amend('editor', vehicle.id, {
-        organisationId: fixture.unitAId,
+        organisationId: fixture.branchBId,
       }).expect(403);
       await amend('editor', vehicle.id, {
         declaredByMemberId: fixture.memberId,
@@ -1669,31 +1671,44 @@ describe('Vehicle declaration (e2e)', () => {
         const vehicle = await vehicleIn('PC2');
         // Typed as an officer might: lower case, no dash.
         const response = await check('enumerator', 'e2ev pc2').expect(200);
+        const named = { id: vehicle.id, plateNumberDisplay: plate('PC2') };
         expect(response.body.check).toEqual({
           onRecord: true,
-          linkable: { id: vehicle.id, plateNumberDisplay: plate('PC2') },
+          linkable: named,
+          // Item 73: it is imported, so it is also the enumerator's to complete.
+          imported: named,
         });
       });
 
       it('does not offer a vehicle that has a driver', async () => {
-        await vehicleIn('PC3', { declaredByMemberId: fixture.memberId });
+        const vehicle = await vehicleIn('PC3', {
+          declaredByMemberId: fixture.memberId,
+        });
         const response = await check('enumerator', plate('PC3')).expect(200);
-        expect(response.body.check).toEqual({ onRecord: true, linkable: null });
+        expect(response.body.check).toEqual({
+          onRecord: true,
+          linkable: null,
+          imported: { id: vehicle.id, plateNumberDisplay: plate('PC3') },
+        });
         expect(JSON.stringify(response.body)).not.toContain(fixture.memberId);
       });
 
-      it('does not offer or locate a vehicle outside the area', async () => {
+      it('does not offer or locate a vehicle added through the System outside the area', async () => {
         await prisma.vehicle.create({
           data: {
             plateNumberNormalized: 'E2EVPC4',
             plateNumberDisplay: plate('PC4'),
             branchId: fixture.branchBId,
             status: 'ON_RECORD',
-            isLegacyImport: true,
+            isLegacyImport: false,
           },
         });
         const response = await check('enumerator', plate('PC4')).expect(200);
-        expect(response.body.check).toEqual({ onRecord: true, linkable: null });
+        expect(response.body.check).toEqual({
+          onRecord: true,
+          linkable: null,
+          imported: null,
+        });
       });
 
       it('refuses an officer who does not record vehicles', async () => {
@@ -1707,8 +1722,165 @@ describe('Vehicle declaration (e2e)', () => {
           where: { subjectId: vehicle.id, action: 'vehicle.plate_check' },
         });
         expect(events).toHaveLength(1);
-        expect(events[0]!.afterValue).toEqual({ onRecord: true, linkable: true });
+        expect(events[0]!.afterValue).toEqual({
+          onRecord: true,
+          linkable: true,
+          imported: true,
+        });
         expect(JSON.stringify(events)).not.toContain('PC6');
+      });
+    });
+
+    describe('an imported vehicle anywhere (item 73, VEH-48)', () => {
+      /** A vehicle in branch B, outside the enumerator's area. */
+      async function away(
+        suffix: string,
+        extra: { isLegacyImport?: boolean } = {},
+      ) {
+        return prisma.vehicle.create({
+          data: {
+            plateNumberNormalized: `E2EV${suffix}`,
+            plateNumberDisplay: plate(suffix),
+            branchId: fixture.branchBId,
+            status: 'ON_RECORD',
+            declaredAt: null,
+            isLegacyImport: extra.isLegacyImport ?? true,
+            chassisVinRestricted: `CHASSIS${suffix}`,
+            owner: {
+              create: { ownerName: `Owner ${suffix}`, ownerPhone: '08000000000' },
+            },
+          },
+        });
+      }
+
+      const open = (who: string, id: string) =>
+        request(server).get(`/api/v1/vehicles/${id}`).set('Cookie', cookies[who]!);
+      const complete = (who: string, id: string, body: object) =>
+        request(server)
+          .patch(`/api/v1/vehicles/${id}/imported`)
+          .set('Cookie', cookies[who]!)
+          .send(body);
+
+      it('finds it by its plate, to complete and to link', async () => {
+        const vehicle = await away('IA1');
+        const response = await request(server)
+          .post('/api/v1/vehicles/plate-check')
+          .set('Cookie', cookies.enumerator!)
+          .send({ plateNumberDisplay: plate('IA1') })
+          .expect(200);
+        const named = { id: vehicle.id, plateNumberDisplay: plate('IA1') };
+        expect(response.body.check).toEqual({
+          onRecord: true,
+          linkable: named,
+          imported: named,
+        });
+      });
+
+      it('opens it with every detail, the chassis number included, and audits the reach', async () => {
+        const vehicle = await away('IA2');
+        const response = await open('enumerator', vehicle.id).expect(200);
+        expect(response.body.vehicle.chassisVinRestricted).toBe('CHASSISIA2');
+        expect(response.body.vehicle.owner).toMatchObject({
+          name: 'Owner IA2',
+          phone: '08000000000',
+        });
+        expect(response.body.vehicle.edit.right).toBe('ONCE');
+        // Not the declaration status: that stays the super administrator's.
+        expect(response.body.vehicle.status).toBeUndefined();
+
+        const events = await prisma.auditEvent.findMany({
+          where: { subjectId: vehicle.id, action: 'vehicle.read_imported' },
+        });
+        expect(events).toHaveLength(1);
+      });
+
+      it('never reaches a vehicle added through the System in another branch', async () => {
+        const vehicle = await away('IA3', { isLegacyImport: false });
+        await open('enumerator', vehicle.id).expect(404);
+        await complete('enumerator', vehicle.id, { make: 'Toyota' }).expect(404);
+        await link('enumerator', vehicle.id, fixture.memberId).expect(404);
+      });
+
+      it('lets the enumerator complete it once, changing what is recorded', async () => {
+        const vehicle = await away('IA4');
+        await complete('enumerator', vehicle.id, {
+          make: 'Toyota',
+          chassisVinRestricted: 'CHASSISIA4B',
+          owner: { phone: '08011111111' },
+        }).expect(200);
+        const row = await prisma.vehicle.findUniqueOrThrow({
+          where: { id: vehicle.id },
+          include: { owner: true },
+        });
+        expect(row.make).toBe('Toyota');
+        expect(row.chassisVinRestricted).toBe('CHASSISIA4B');
+        expect(row.owner?.ownerPhone).toBe('+2348011111111');
+        expect(row.importedEditedAt).not.toBeNull();
+        expect(row.branchId).toBe(fixture.branchBId);
+
+        await complete('enumerator', vehicle.id, { make: 'Honda' }).expect(409);
+      });
+
+      it('lets the enumerator link its driver', async () => {
+        const vehicle = await away('IA5');
+        await link('enumerator', vehicle.id, fixture.memberId).expect(201);
+      });
+
+      it('never lists it', async () => {
+        await away('IA6');
+        const response = await request(server)
+          .get('/api/v1/vehicles')
+          .query({ q: 'E2EVIA6' })
+          .set('Cookie', cookies.enumerator!)
+          .expect(200);
+        expect(JSON.stringify(response.body)).not.toContain('IA6');
+      });
+
+      it('offers its sticker to an enumerator who attaches stickers, wherever it is', async () => {
+        await buildUser('farattacher', fixture.branchAId, [
+          'vehicle.read',
+          'vehicle.record',
+          'sticker.attach',
+        ]);
+        const cookie = await login(`farattacher.${TAG}@nurtw.test`);
+        const imported = await away('IA7');
+        const added = await away('IA8', { isLegacyImport: false });
+        await request(server)
+          .get(`/api/v1/stickers/onboarding/${imported.id}`)
+          .set('Cookie', cookie)
+          .expect(200);
+        await request(server)
+          .get(`/api/v1/stickers/onboarding/${added.id}`)
+          .set('Cookie', cookie)
+          .expect(404);
+      });
+
+      it('lets the one edit set a unit of its own branch, and nothing else', async () => {
+        const inArea = await vehicleIn('IA9');
+        const detail = await open('enumerator', inArea.id).expect(200);
+        expect(detail.body.vehicle.unitChoices).toEqual([
+          expect.objectContaining({ id: fixture.unitAId }),
+        ]);
+
+        const other = await vehicleIn('IA10');
+        // Another branch is not a unit of its own branch: refused before the
+        // edit is spent.
+        await complete('enumerator', other.id, {
+          organisationId: fixture.branchBId,
+        }).expect(403);
+        expect(
+          (await prisma.vehicle.findUniqueOrThrow({ where: { id: other.id } }))
+            .importedEditedAt,
+        ).toBeNull();
+
+        await complete('enumerator', inArea.id, {
+          organisationId: fixture.unitAId,
+        }).expect(200);
+        const row = await prisma.vehicle.findUniqueOrThrow({
+          where: { id: inArea.id },
+        });
+        expect(row.unitId).toBe(fixture.unitAId);
+        expect(row.branchId).toBe(fixture.branchAId);
       });
     });
 

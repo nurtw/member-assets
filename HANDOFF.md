@@ -1,6 +1,6 @@
 # Session Handoff
 
-**Last revised:** 26 November 2026
+**Last revised:** 28 November 2026
 
 Cold start: read `CLAUDE.md` first. Three rules outrank every default: no
 `Co-Authored-By` or "Generated with Claude Code" anywhere; `data/` stays out of version
@@ -8,39 +8,33 @@ control, docs, plans, commits, and fixtures; the previous operator is never name
 
 ## Status
 
-Items 69 to 72 are pushed and live, and Neon is seeded for them. A fix to item 69 found in
-the local click-through (`plate-check-step.tsx`: the step resets after a link) is pushed.
-A live test with an organisation's token (27 November) found an external request without
-`X-Request-ID` accepted: the logging middleware minted one before the guard looked. Fixed
-(`requestIdMinted`); `rate-limit.e2e-spec.ts` now mounts that middleware. `API_PUBLIC_URL`
-set on DigitalOcean, so the published reference names the live server.
-The docs page is now for signed-in organisations only (owner, 27 November): the route list
-moved to `GET /portal/docs/integration.json`, and `/docs` asks anyone else to sign in.
-`CLAUDE.md` "The docs page (item 54)" has the rules. Not yet clicked through in a browser.
+Items 58 to 72 are done, pushed, and live, as are the plate-check reset, the
+`X-Request-ID` refusal, `API_PUBLIC_URL`, and `/docs` for signed-in organisations.
+
+Items 73 to 75 (`plans/73-*`, `74-*`, `75-*`; VEH-48, GOV-28, GOV-29 in `QUESTIONS.md`
+1.29; PRD 1.23) are built, tested, and pushed on 28 November. No migration and no new
+permission, so no `db:seed` is needed on release.
 
 ## Active roadmap item
 
-None in progress. Items 58 to 72 are done. Nothing further is planned.
-
-## Done this session
-
-- Owner's voice notes of 26 November: VEH-45 to VEH-47 and GOV-27 answered, EXT-22 open.
-  PRD 1.22, QUESTIONS 1.28. Items 69 to 72 built; `CLAUDE.md` has a section for each.
+None in progress. Next: confirm the DigitalOcean and Vercel deploys of items 73 to 75.
 
 ## Current state
 
-- Items 69 to 72 were clicked through on 26 November against a local build and made-up
-  records (all removed afterwards): executive dashboard, onboarded list, plate check, link
-  a driver, and the enumerator's Home (own work only; executive refused). Not on the live
-  site: the Chrome extension would not connect. The full e2e suite was not rerun.
-- For a local click-through: run the API's `dist/main.js` from a folder with no `.env`,
-  every setting given; build the web with `NEXT_PUBLIC_API_BASE_URL` ending in `/api/v1`;
-  port 3200 is Docker's (3220 is free). The local proxy can drop a request on a stale
-  connection (`ECONNRESET`): retry, it is not the System.
-- Still to do, by the super administrator: an officer account for the Chairman, granted
-  `report.executive`.
-- Seed the local database with `node --experimental-strip-types prisma/seed.ts` and only
-  the local `DATABASE_URL`; it never reads `.env`. Run e2e suites one at a time.
+- Passing: domain 591, api unit 226, web 143, typecheck and lint for both; e2e vehicle 97,
+  sticker 62, report 48, openapi 15. `openapi.json` regenerated (two `/reports/officers`
+  routes). Not clicked through in a browser.
+- Item 73 reaches imported vehicles only. The Field enumerator role holds no
+  `sticker.attach`, so an enumerator attaches only once granted it. A paid sticker fee for an
+  out-of-area vehicle would meet payment scoping; both fees are ₦0 now.
+- Still to do, by the super administrator: the Chairman's account with `report.executive`;
+  revoke the organisation's test API token of 27 November.
+- **Local database port:** Windows now reserves 5408 to 5507, so 5433 cannot bind. The
+  container was recreated on **5633** with an override in the session scratchpad (the
+  compose file is unchanged). Use `postgresql://nurtw:nurtw_local_dev@localhost:5633/nurtw`
+  until the reservation is gone, then `docker compose up -d` restores 5433.
+- E2e: export the local `DATABASE_URL` (setup-env reads `.env`, which is Neon); run suites
+  one at a time. `docs:openapi` also takes an exported `DATABASE_URL` over `.env`.
 
 ## Conflicts
 
@@ -48,10 +42,10 @@ None in progress. Items 58 to 72 are done. Nothing further is planned.
 
 ## Do NOT
 
-- Count the Ministry's or the Chairman's figures anywhere but `AggregateService`.
-- Let an enumerator replace a linked driver, or let the plate check name a driver,
-  owner, status, or where an out-of-area vehicle is.
-- Show a sticker's origin anywhere but the dashboard counts and the onboarded list (GOV-21).
+- Widen item 73's reach beyond imported vehicles, or into any list.
+- Count stickers assigned as vehicles onboarded, or the reverse.
 - Run `pnpm --filter api db:seed` against the local database: it reads `.env`, which is Neon.
 - Run a one-off command, edit `apps/api/.env`, write Neon rows, or push without a go-ahead.
-- Use `sed -i` on a CRLF file: it strips the CRs.
+- Edit a CRLF file (CLAUDE.md, ROADMAP.md, QUESTIONS.md, API.md, OPERATIONS.md,
+  `openapi.e2e-spec.ts`, `packages/domain/src/index.ts`) with a script that rewrites line
+  endings.

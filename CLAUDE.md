@@ -1183,6 +1183,49 @@ per-address limits were shared by everyone (19 October 2026).
 - **`/executive`** has Present (full screen) and Print. Print uses the one print rule in
   `globals.css`: a page that marks a region `data-print-root` prints that region alone.
 
+### An imported vehicle, reached from anywhere (item 73, VEH-48)
+
+The owner's answers of 28 November 2026, departing from the recommendation knowingly.
+
+- **`canOnVehicle`** (`vehicle/vehicle-reach.ts`) is the one check, used by the vehicle and
+  sticker services alike: `can` over the vehicle's path, or, for an **imported** vehicle,
+  `reachesVehicle` (`packages/domain/src/vehicle/imported-reach.ts`): the permission and
+  `vehicle.record` held anywhere. It widens only `IMPORTED_REACH_PERMISSIONS`
+  (`vehicle.read`, `vehicle.record`, `sticker.attach`); a test pins the three. Never add
+  one, and never use it for declaring, a status, `vehicle.update`, or a list.
+- **Where it applies:** `loadVisible` (so the detail, the one edit, and the driver link),
+  `editRight`, the plate check, and the sticker service's attach, onboarding state, and
+  reading. Lists and counts stay scoped: an imported vehicle outside the area is reached by
+  its plate only.
+- **A reach outside the area is audited** as `vehicle.read_imported` on each detail read
+  (`loadVisible().beyondArea`), because it shows an owner's contact details.
+- **The chassis number goes to whoever may complete an imported vehicle**
+  (`vehicle.read_restricted`, or `vehicle.record` reaching an imported one).
+- **The one edit may set a unit** (`unitMayBeSet`): only while there is none, only a unit
+  beneath the vehicle's branch, offered as `VehicleDetail.unitChoices`. The branch never
+  changes; anything else in `organisationId` is still 403 before the edit is claimed.
+- **`PlateCheckResult.imported`** names a reachable imported vehicle; `plateStep` gives
+  `COMPLETE`. `/vehicles/new` (record mode) starts with `PlateCheckStep` and sends an
+  imported plate to `/vehicles/:id?complete=1`, which opens `CorrectVehicle` filled in
+  (`completing`). Registration's step shows a link to it in a new tab instead.
+
+### Stickers assigned and each officer's work (items 74 and 75, GOV-28, GOV-29)
+
+- **Stickers assigned are every attachment**, a replacement included
+  (`ReportService.stickersAssigned`, `countStickersAssigned`), as imported register and new
+  stock through `stickerOriginGroup`. Vehicles onboarded still count each vehicle once
+  (`firstAttachments`). Never use one for the other.
+- **`my-work` carries `stickersAssigned`** in `total` and `onDay`; Home shows it beside the
+  vehicles and members.
+- **`GET /reports/officers`** (`report.read`) gives one row per officer for any range, since
+  the start when `from` is absent (`readOfficerRange`, no length limit), with `share` of all
+  onboarded (`shareOf`). **`GET /reports/officers/:userId/records`** lists the vehicles
+  onboarded or the members registered, 50 to a page. Both are scoped as the onboarding
+  report is; an officer with nothing in the caller's area is the same 404 as none. No owner,
+  telephone, address, chassis number, or declared figure; `report.e2e-spec.ts` checks the
+  words. Like the other reports, they record no audit event.
+- **Screens:** `/reports/officers` and `/reports/officers/[id]`, under Reports.
+
 ### Declaring several vehicles at once (item 63, VEH-38)
 
 - **`POST /vehicles/declare-many`** (`vehicle.declare`, so the super administrator alone,

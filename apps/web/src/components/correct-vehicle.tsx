@@ -18,14 +18,22 @@ import { ApiError, api, fetcher } from "@/lib/api";
  *
  * It sends only what changed. A blank owner part, chassis number, make, model, or
  * colour is never sent, so a correction cannot blank what is recorded. The plate,
- * the branch or unit, and the driver are not here: one edit may not change them.
+ * the branch, and the driver are not here: one edit may not change them.
+ *
+ * Item 73 (VEH-48) opens it to complete an imported vehicle found by its plate
+ * (`completing`): every recorded detail is filled in, the chassis number
+ * included where the API sent it, and a vehicle with no unit may be given one of
+ * its own branch's (`unitChoices`).
  */
 export function CorrectVehicle({
   vehicle,
+  completing = false,
   onOpenChange,
   onSaved,
 }: {
   vehicle: VehicleDetail;
+  /** Opened from a plate check, to complete an imported vehicle's details. */
+  completing?: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => Promise<unknown>;
 }) {
@@ -45,9 +53,12 @@ export function CorrectVehicle({
   const [make, setMake] = useState(vehicle.make ?? "");
   const [model, setModel] = useState(vehicle.model ?? "");
   const [color, setColor] = useState(vehicle.color ?? "");
-  // The chassis number is shown only to an officer who may read it. Left blank,
-  // it is not sent, so the one recorded stays.
-  const [chassis, setChassis] = useState("");
+  // The chassis number is filled in only where the API sent it (VEH-48 (1)).
+  // Left blank, it is not sent, so the one recorded stays.
+  const chassisShown = vehicle.chassisVinRestricted !== undefined;
+  const recordedChassis = vehicle.chassisVinRestricted ?? "";
+  const [chassis, setChassis] = useState(recordedChassis);
+  const [unitId, setUnitId] = useState("");
   const [ownerName, setOwnerName] = useState(vehicle.owner?.name ?? "");
   const [ownerPhone, setOwnerPhone] = useState(vehicle.owner?.phone ?? "");
   const [ownerAddress, setOwnerAddress] = useState(vehicle.owner?.address ?? "");
@@ -64,7 +75,10 @@ export function CorrectVehicle({
     if (make.trim() && make !== (vehicle.make ?? "")) body.make = make.trim();
     if (model.trim() && model !== (vehicle.model ?? "")) body.model = model.trim();
     if (color.trim() && color !== (vehicle.color ?? "")) body.color = color.trim();
-    if (chassis.trim()) body.chassisVinRestricted = chassis.trim();
+    if (chassis.trim() && chassis.trim() !== recordedChassis) {
+      body.chassisVinRestricted = chassis.trim();
+    }
+    if (unitId) body.organisationId = unitId;
     if (notes.trim() && notes !== (vehicle.notes ?? "")) body.notes = notes.trim();
     const owner = {
       name: ownerName.trim() !== (vehicle.owner?.name ?? "") ? ownerName.trim() : "",
@@ -111,16 +125,19 @@ export function CorrectVehicle({
     <ConfirmDialog
       open
       onOpenChange={onOpenChange}
-      title="Correct this vehicle"
+      title={completing ? "Complete this vehicle's details" : "Correct this vehicle"}
       tone="primary"
-      confirmLabel="Save the correction"
+      confirmLabel={completing ? "Save the details" : "Save the correction"}
       description={
         <p>
+          {completing
+            ? "These details came from the imported register. Fill in what is missing and correct what is wrong. "
+            : ""}
           {once
             ? "You have one edit of this vehicle. Check it before you save: after this, only an administrator can change it. "
             : "Every correction is recorded in the audit trail with the fields it changed. "}
-          The plate number, the branch or unit, and the driver are not changed
-          here. A blank is never saved over what is recorded.
+          The plate number, the branch, and the driver are not changed here. A
+          blank is never saved over what is recorded.
         </p>
       }
       onConfirm={save}
@@ -130,9 +147,13 @@ export function CorrectVehicle({
           label="Chassis / VIN"
           htmlFor="cv-chassis"
           hint={
-            vehicle.chassisRecorded
-              ? "One is recorded. Type here only to replace it."
-              : "None is recorded."
+            chassisShown
+              ? vehicle.chassisRecorded
+                ? "As recorded. Change it only if it is wrong."
+                : "None is recorded."
+              : vehicle.chassisRecorded
+                ? "One is recorded. Type here only to replace it."
+                : "None is recorded."
           }
         >
           <TextInput
@@ -143,6 +164,26 @@ export function CorrectVehicle({
             spellCheck={false}
           />
         </Field>
+        {vehicle.unitChoices && vehicle.unitChoices.length > 0 ? (
+          <Field
+            label="Unit"
+            htmlFor="cv-unit"
+            hint="This vehicle has no unit. You may set one of its branch's units, once."
+          >
+            <Select
+              id="cv-unit"
+              value={unitId}
+              onChange={(event) => setUnitId(event.target.value)}
+            >
+              <option value="">Not set</option>
+              {vehicle.unitChoices.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <Field label="Vehicle type" htmlFor="cv-category">
           <Select
             id="cv-category"

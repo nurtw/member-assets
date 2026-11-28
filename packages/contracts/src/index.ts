@@ -248,7 +248,10 @@ export {
 } from './card.js';
 
 export {
+  OFFICER_RECORD_KINDS,
   addedVehiclesQuerySchema,
+  officerHistoryQuerySchema,
+  officerRecordsQuerySchema,
   onboardedVehiclesQuerySchema,
   onboardingReportQuerySchema,
   ownWorkQuerySchema,
@@ -256,6 +259,13 @@ export {
   type AddedVehiclesQuery,
   type AddedVehiclesResponse,
   type MemberCounts,
+  type OfficerHistory,
+  type OfficerHistoryQuery,
+  type OfficerHistoryRow,
+  type OfficerMemberRecord,
+  type OfficerRecords,
+  type OfficerRecordsQuery,
+  type OfficerVehicleRecord,
   type OnboardedVehicle,
   type OnboardedVehicles,
   type OnboardedVehiclesQuery,

@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { PlateCheckStep } from "@/components/plate-check-step";
 import { Notice, PageHeader } from "@/components/ui";
 import { VehicleForm } from "@/components/vehicle-form";
+import { completeHref } from "@/lib/plate-check";
 import { useSession } from "@/lib/session";
 
 /**
@@ -19,11 +21,16 @@ import { useSession } from "@/lib/session";
  * A plate already carrying an ACTIVE declaration is not refused outright: the
  * API records the new declaration as DISPUTED and preserves both, which this
  * screen surfaces as a warning rather than an error.
+ *
+ * Recording starts with the plate (item 73, `QUESTIONS.md` VEH-48). An imported
+ * vehicle, wherever it sits, opens on its own page with its details filled in
+ * and the form to complete them open; a new plate goes on to this form.
  */
 export default function NewVehiclePage() {
   const router = useRouter();
   const { holds } = useSession();
   const [disputed, setDisputed] = useState(false);
+  const [checkedPlate, setCheckedPlate] = useState<string | null>(null);
 
   const mode = holds("vehicle.declare") ? "declare" : "record";
 
@@ -46,8 +53,16 @@ export default function NewVehiclePage() {
         </Notice>
       ) : null}
 
+      {mode === "record" && checkedPlate === null ? (
+        <PlateCheckStep
+          onNew={setCheckedPlate}
+          onImported={(vehicleId) => router.push(completeHref(vehicleId))}
+        />
+      ) : (
       <VehicleForm
+        key={checkedPlate ?? "declare"}
         mode={mode}
+        initialPlate={checkedPlate ?? undefined}
         onSaved={(vehicle) => {
           if (vehicle.status === "DISPUTED") {
             // Recorded, not rejected (PRD §23.9) — let the officer see the
@@ -65,6 +80,7 @@ export default function NewVehiclePage() {
           router.push(`/vehicles/${vehicle.id}?added=1`);
         }}
       />
+      )}
     </div>
   );
 }

@@ -319,6 +319,12 @@ export type PlateCheckResult =
   | {
       onRecord: true;
       linkable: { id: string; plateNumberDisplay: string } | null;
+      /**
+       * Item 73 (VEH-48): an imported vehicle the caller may complete, wherever
+       * it sits. The screen opens it filled in from `GET /vehicles/:id`. Still
+       * names nothing about it here.
+       */
+      imported: { id: string; plateNumberDisplay: string } | null;
     };
 
 // --- Responses ---------------------------------------------------------------
@@ -385,6 +391,13 @@ export interface VehicleDetail extends VehicleSummary {
    * `RECORD` for a field enumerator.
    */
   edit: { right: 'ANYTIME' | 'ONCE' | 'NONE'; via: 'UPDATE' | 'RECORD' };
+  /**
+   * Item 73 (VEH-48 (3)): the units the one edit may give this imported vehicle,
+   * the active units of its own branch. Present only while it has no unit and
+   * the caller's edit is `ONCE`. Read from the vehicle, so an officer from
+   * another branch is offered them without reading that branch's tree.
+   */
+  unitChoices?: { id: string; name: string }[];
   /**
    * What the caller may do about the linked member (item 70, VEH-46): `CHANGE`
    * through the amendment form, `LINK` a driver where none is linked through

@@ -2,15 +2,21 @@ import {
   BadRequestException,
   Controller,
   Get,
+  Param,
+  ParseUUIDPipe,
   Query,
   Req,
 } from '@nestjs/common';
 import {
   addedVehiclesQuerySchema,
   onboardedVehiclesQuerySchema,
+  officerHistoryQuerySchema,
+  officerRecordsQuerySchema,
   onboardingReportQuerySchema,
   ownWorkQuerySchema,
   type AddedVehiclesQuery,
+  type OfficerHistoryQuery,
+  type OfficerRecordsQuery,
   type OnboardedVehiclesQuery,
   type OnboardingReportQuery,
   type OwnWorkQuery,
@@ -137,6 +143,68 @@ export class ReportController {
   ) {
     return {
       report: await this.reports.onboarding(this.userId(request), query),
+    };
+  }
+
+  @RequirePermission('report.read')
+  @Get('officers')
+  @Documented({
+    summary: 'Each officer’s work for a range, since the start by default.',
+    description:
+      'Item 75 (GOV-29; the owner’s voice note of 28 November 2026). One row per officer: vehicles ' +
+      'onboarded (legacy and new) and their share of all onboarded, vehicles recorded, members ' +
+      'registered, and stickers assigned (imported register and new stock, replacements included). ' +
+      'The same rules as `/reports/onboarding`, over the records inside the caller’s `report.read` ' +
+      'scope, with no limit on the range.',
+    query: [
+      { name: 'from', description: 'First day, YYYY-MM-DD (Lagos). Absent: since the start.' },
+      { name: 'to', description: 'Last day, YYYY-MM-DD (Lagos). Absent: today.' },
+    ],
+    responses: {
+      400: 'Not real days, or `from` after `to`.',
+    },
+  })
+  async officers(
+    @Req() request: AuthenticatedRequest,
+    @Query(new ZodValidationPipe(officerHistoryQuerySchema))
+    query: OfficerHistoryQuery,
+  ) {
+    return {
+      history: await this.reports.officerHistory(this.userId(request), query),
+    };
+  }
+
+  @RequirePermission('report.read')
+  @Get('officers/:userId/records')
+  @Documented({
+    summary: 'The vehicles one officer onboarded, or the members they registered.',
+    description:
+      'Item 75 (GOV-29). Newest first, 50 to a page, inside the caller’s `report.read` scope. ' +
+      'No owner, telephone, address, or chassis number. An officer with nothing in the caller’s ' +
+      'area answers the same 404 as one that does not exist.',
+    query: [
+      { name: 'kind', description: '`vehicles` (default) or `members`.' },
+      { name: 'from', description: 'First day, YYYY-MM-DD (Lagos). Absent: since the start.' },
+      { name: 'to', description: 'Last day, YYYY-MM-DD (Lagos). Absent: today.' },
+      { name: 'page', description: 'From 1.' },
+    ],
+    responses: {
+      400: 'Not real days, `from` after `to`, or an unknown kind.',
+      404: 'No such officer, or none with records in the caller’s area.',
+    },
+  })
+  async officerRecords(
+    @Req() request: AuthenticatedRequest,
+    @Param('userId', ParseUUIDPipe) officerId: string,
+    @Query(new ZodValidationPipe(officerRecordsQuerySchema))
+    query: OfficerRecordsQuery,
+  ) {
+    return {
+      records: await this.reports.officerRecords(
+        this.userId(request),
+        officerId,
+        query,
+      ),
     };
   }
 

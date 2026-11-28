@@ -169,6 +169,78 @@ export interface OnboardingReport {
   };
 }
 
+// --- Item 75: each officer's work from the start to date (GOV-29) ---------------
+
+export const officerHistoryQuerySchema = z.object({
+  /** First day, `YYYY-MM-DD` (Lagos). Absent: since the start. */
+  from: day.optional(),
+  /** Last day. Absent: today. */
+  to: day.optional(),
+});
+
+export type OfficerHistoryQuery = z.infer<typeof officerHistoryQuerySchema>;
+
+export interface OfficerHistoryRow {
+  officer: { id: string; name: string };
+  /** Vehicles whose first sticker the officer attached in the range. */
+  vehiclesOnboarded: OnboardedVehicles;
+  /** Of all vehicles onboarded in the range and the reader's area, from 0 to 1. */
+  share: number;
+  vehiclesRecorded: number;
+  membersRegistered: number;
+  /** Every sticker they attached, replacements included: imported register and new stock. */
+  stickersAssigned: OnboardedVehicles;
+}
+
+export interface OfficerHistory {
+  /** `null`: since the start. */
+  from: string | null;
+  to: string;
+  rows: OfficerHistoryRow[];
+  totals: Omit<OfficerHistoryRow, 'officer' | 'share'>;
+}
+
+export const OFFICER_RECORD_KINDS = ['vehicles', 'members'] as const;
+
+export const officerRecordsQuerySchema = officerHistoryQuerySchema.extend({
+  kind: z.enum(OFFICER_RECORD_KINDS).default('vehicles'),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+export type OfficerRecordsQuery = z.infer<typeof officerRecordsQuerySchema>;
+
+/** A vehicle the officer onboarded. No owner, telephone, address, or chassis number. */
+export interface OfficerVehicleRecord {
+  id: string;
+  plate: string;
+  category: string | null;
+  /** It came with the imported register. */
+  imported: boolean;
+  onboardedAt: string;
+  /** The sticker they attached: imported register or new stock. */
+  stickerOrigin: 'IMPORTED' | 'ADDED';
+}
+
+/** A member the officer registered. No telephone or address. */
+export interface OfficerMemberRecord {
+  id: string;
+  name: string;
+  membershipNumber: string | null;
+  registeredAt: string;
+}
+
+export interface OfficerRecords {
+  officer: { id: string; name: string };
+  from: string | null;
+  to: string;
+  kind: (typeof OFFICER_RECORD_KINDS)[number];
+  page: number;
+  pageSize: number;
+  total: number;
+  vehicles?: OfficerVehicleRecord[];
+  members?: OfficerMemberRecord[];
+}
+
 // --- Item 67: the counts on Home ------------------------------------------------
 
 export interface MemberCounts {
@@ -210,6 +282,12 @@ export type OwnWorkQuery = z.infer<typeof ownWorkQuerySchema>;
 export interface OwnWorkCounts {
   vehiclesOnboarded: OnboardedVehicles;
   membersRegistered: number;
+  /**
+   * Item 74 (GOV-28): every sticker the officer attached, replacements included,
+   * as imported register (`imported`) and new stock (`added`). May exceed
+   * `vehiclesOnboarded`, which counts each vehicle once.
+   */
+  stickersAssigned: OnboardedVehicles;
 }
 
 /**

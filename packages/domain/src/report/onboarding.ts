@@ -198,3 +198,65 @@ export function countOnboarded(
     added: onboardings.length - imported,
   };
 }
+
+/** One sticker an officer attached, with where it came from (item 74, GOV-28). */
+export interface StickerAssigned {
+  at: Date;
+  /** `IMPORTED` for a register barcode; `ADDED` for stock and signed stickers. */
+  group: 'IMPORTED' | 'ADDED';
+}
+
+/**
+ * Stickers assigned, the total first and the split beneath (GOV-28). Every
+ * attachment counts, a replacement included, so it may exceed the vehicles the
+ * officer onboarded, which counts each vehicle once.
+ */
+export function countStickersAssigned(
+  stickers: readonly Pick<StickerAssigned, 'group'>[],
+): OnboardedCount {
+  const imported = stickers.filter((row) => row.group === 'IMPORTED').length;
+  return {
+    total: stickers.length,
+    imported,
+    added: stickers.length - imported,
+  };
+}
+
+// --- Item 75: each officer's work from the start to date (GOV-29) ---------------
+
+export type OfficerRange =
+  | { ok: true; from: string | null; to: string; starts: Date | null; ends: Date }
+  | { ok: false; reason: 'FORMAT' | 'ORDER' };
+
+/**
+ * Reads the days asked for, both included, with no limit on length. A missing
+ * `from` is "since the start" (`starts` null); a missing `to` is today.
+ */
+export function readOfficerRange(
+  input: { from?: string; to?: string },
+  now: Date,
+): OfficerRange {
+  const to = input.to ?? lagosDay(now);
+  if (!isRealDay(to) || (input.from !== undefined && !isRealDay(input.from))) {
+    return { ok: false, reason: 'FORMAT' };
+  }
+  const from = input.from ?? null;
+  if (from !== null && from > to) {
+    return { ok: false, reason: 'ORDER' };
+  }
+  return {
+    ok: true,
+    from,
+    to,
+    starts: from === null ? null : lagosDayBegins(from),
+    ends: new Date(lagosDayBegins(to).getTime() + DAY_MS),
+  };
+}
+
+/**
+ * One officer's part of all vehicles onboarded in the range, from 0 to 1. Worked
+ * out from the exact counts; nothing onboarded at all is a share of 0.
+ */
+export function shareOf(part: number, whole: number): number {
+  return whole === 0 ? 0 : part / whole;
+}

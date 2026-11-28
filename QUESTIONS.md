@@ -2,8 +2,8 @@
 
 ## NURTW Membership and Vehicle Verification System
 
-**Document version:** 1.28
-**Last revised:** 26 November 2026
+**Document version:** 1.29
+**Last revised:** 28 November 2026
 
 ---
 
@@ -1460,6 +1460,58 @@ administrator alone; this amends GOV-21 for that list only.
 **Answered on.** 26 November 2026. **Answered by.** Project owner (accepting the
 recommendation). **Recorded at.** PRD revision 1.22, Requirement 9.15; roadmap item 71.
 
+### VEH-48 · Adding a vehicle: the plate first, and the imported record filled in ✅
+
+**Question.** (The project owner's voice note, 28 November 2026.) "Once the plate number has
+been typed there, the [System] will automatically search the legacy database to check if
+that plate number already exists. And if the plate number already exists, it will … populate
+the fields to which we already have the information. The field that the information are not
+there, the [enumerator] will continue to fill in … It's not until you finish filling … and
+try to submit [that] you now start getting feedback that the plate number already exists. I
+want it to happen from the beginning."
+
+Item 69 checks the plate first only in registration's vehicle step, and fills in nothing.
+"Record a vehicle" (`/vehicles/new`) still refuses a known plate only when the form is sent.
+
+1. **Restricted details.** The owner's name, telephone, and address are shown on a vehicle to
+   whoever may read it; the chassis number only to `vehicle.read_restricted`, which the Field
+   enumerator role does not hold. What does the filled-in form show an enumerator?
+2. **Blanks only, or change too?** May the enumerator change details already recorded, or
+   only fill the empty ones?
+3. **The unit.** Imported vehicles have a branch and no unit; the one edit (VEH-40) may not
+   set either. May the enumerator set the unit?
+4. **Another branch's vehicle.** What happens when the plate is an imported vehicle outside
+   the enumerator's area?
+5. **Onboarding it.** If they may complete another branch's vehicle, may they also attach its
+   sticker and link its driver?
+
+**Recommended.** (1) "Already recorded" for the chassis number, never the value. (2) Blanks
+only, which would not use the one edit. (3) Yes, only while none is set and only a unit of the
+vehicle's own branch. (4) As VEH-45: on record, ask an administrator, no details. (5) Not
+asked until (4) was answered.
+
+**Answer.** The owner answered each in turn, and departed from the recommendation on (1),
+(2), (4), and (5):
+
+1. **Show the values.** The filled-in form shows every detail recorded, the chassis number
+   included.
+2. **Change too.** The enumerator may change recorded details as well as fill blanks. Saving
+   is their one edit of the imported vehicle (VEH-40): afterwards they cannot edit it again.
+3. **The unit: yes**, only while none is set, and only a unit within the vehicle's own branch.
+   The branch itself never changes.
+4. **Fill in anyway.** Any imported vehicle, wherever it sits in the Union, is found and
+   filled in for any holder of `vehicle.record`. The owner confirmed this knowing it puts the
+   owner's name, telephone, address, and chassis number of every imported vehicle (about
+   2,800) within reach of every enumerator, one plate at a time. Every lookup is audited.
+5. **Onboard it too.** The enumerator may also attach its sticker and link its driver. The
+   vehicle stays in its own branch, and its onboarding is credited to them.
+
+This reaches imported vehicles only. A vehicle added through the System keeps VEH-45's
+answer: linked where it is in the officer's area with no driver, otherwise "ask an
+administrator".
+**Answered on.** 28 November 2026. **Answered by.** Project owner, question by question.
+**Recorded at.** PRD revision 1.23, Requirements 9.10 and 9.11; roadmap item 73.
+
 ---
 
 ## 8. Open — legacy migration (item 09)
@@ -2080,6 +2132,48 @@ Ministry sees a member count. If it does, it is one Union-wide total of active m
 the Chairman sees the same.
 **Answered on.** 26 November 2026. **Answered by.** Project owner (accepting the
 recommendation). **Recorded at.** PRD revision 1.22, §13; roadmap item 72.
+
+### GOV-28 · The enumerator's stickers assigned ✅
+
+**Question.** (The project owner's voice note, 28 November 2026.) "On the enumerator
+dashboard … I also want them to have a dashboard for assigned sticker … the total number of
+stickers that have been assigned … how many is from imported record, how many is from new
+stock."
+
+The enumerator's Home (GOV-26) counts their own vehicles onboarded and members registered.
+Does a replacement sticker, put on a vehicle that already had one, count as a sticker
+assigned?
+
+**Recommended.** Count every sticker the officer attached, replacements included, as
+imported register and new stock, in all and on the chosen day. It may exceed vehicles
+onboarded, which counts each vehicle once.
+
+**Answer.** **Accepted as recommended.**
+**Answered on.** 28 November 2026. **Answered by.** Project owner. **Recorded at.** PRD
+revision 1.23, Requirement 9.14; roadmap item 74.
+
+### GOV-29 · Each officer's work from the start to date ✅
+
+**Question.** (The project owner's voice note, 28 November 2026.) "The dashboard only shows
+individual enumerators' record on a daily basis … So I want there to be a history of the
+enumerators … the number of vehicles they onboarded from inception to date … and the record of
+the vehicles and members they onboarded and the record of the sticker they have assigned,
+whether it is from legacy or [new] … out of the total vehicles that have been enumerated, how
+many was enumerated by each of the enumerators … not just on a daily basis but on a general
+note."
+
+The onboarding report (item 66) is by day, at most 92 days. Who may see each officer's totals
+from the start, and the records behind them?
+
+**Recommended.** For any range, "since the start" included: per officer, vehicles onboarded
+(legacy and new) and their share of all onboarded, vehicles recorded, members registered,
+and stickers assigned (imported register and new stock). Opening an officer lists the
+vehicles they onboarded and the members they registered, with no telephone or address. Seen
+by whoever may open the onboarding report (`report.read`), each within their own area.
+
+**Answer.** **Accepted as recommended.**
+**Answered on.** 28 November 2026. **Answered by.** Project owner. **Recorded at.** PRD
+revision 1.23, Requirement 9.14; roadmap item 75.
 
 ### GOV-16 · How a new officer gets a first password ✅
 
@@ -2952,6 +3046,7 @@ recorded in `HANDOFF.md` and referred back rather than resolved in the plan.
 
 | Date | Change |
 |---|---|
+| 28 November 2026 | The owner's voice note of 28 November 2026 opened and answered **VEH-48** (adding a vehicle: the plate first, and an imported record filled in, completed, and onboarded by any enumerator wherever it sits), **GOV-28** (the enumerator's stickers assigned), and **GOV-29** (each officer's work from the start to date). The owner departed from the recommendation on four parts of VEH-48. Roadmap items 73 to 75 are planned. Totals: 133 answered, 36 awaiting, 3 deferred. |
 | 26 November 2026 (answers) | The owner accepted the recommendations on **VEH-45**, **VEH-46**, **VEH-47**, and **GOV-27** (the member count on GOV-27 waits on EXT-22). PRD revision 1.22. Totals: 130 answered, 36 awaiting, 3 deferred. |
 | 26 November 2026 | The owner's voice notes of 26 November 2026 opened **VEH-45** (finding a plate already on record while registering), **VEH-46** (an enumerator linking a driver to an imported vehicle; amends VEH-40), **VEH-47** (the super administrator's list of onboarded vehicles, with the sticker's origin; would amend GOV-21 again), **GOV-27** (the executive dashboard, the same as the Ministry's), and **EXT-22** (the Ministry of Transport's access, waiting for its letter). Roadmap items 69 to 72 are planned. Totals: 126 answered, 40 awaiting, 3 deferred. |
 | 21 November 2026 | New **GOV-26**, answered: the owner's voice notes of 18 November 2026 on the dashboards. A vehicle is onboarded once a sticker is attached; the enumerator sees their own vehicles onboarded and members registered, in all and by day, with no declared figures; administrators see vehicles onboarded, those with no driver linked, and each enumerator's daily work. PRD revision 1.21; roadmap item 68. Totals: 126 answered, 35 awaiting, 3 deferred. |

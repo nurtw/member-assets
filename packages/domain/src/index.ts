@@ -153,16 +153,21 @@ export {
   ONBOARDING_KINDS,
   ONBOARDING_MAX_DAYS,
   countOnboarded,
+  countStickersAssigned,
   firstAttachments,
   lagosDay,
   lagosDayBegins,
   readDayRange,
+  readOfficerRange,
+  shareOf,
   tallyOnboarding,
   type DayRange,
+  type OfficerRange,
   type OnboardedCount,
   type OnboardingEvent,
   type OnboardingKind,
   type OnboardingRow,
+  type StickerAssigned,
   type StickerAttachment,
 } from './report/onboarding.js';
 
@@ -178,6 +183,14 @@ export {
 } from './vehicle/imported-edit.js';
 
 export { driverLinkRight, type DriverLinkRight } from './vehicle/driver-link.js';
+
+export {
+  IMPORTED_REACH_PERMISSIONS,
+  isImportedReachPermission,
+  reachesVehicle,
+  unitMayBeSet,
+  type ImportedReachPermission,
+} from './vehicle/imported-reach.js';
 
 export {
   DEFAULT_FEE_SCHEDULES,

@@ -431,6 +431,10 @@ describe('Counts and lists for officers (e2e)', () => {
         expect(mine.body.work.total.vehiclesOnboarded).toEqual(
           onboarded(0, 0, 0),
         );
+        // Item 74 (GOV-28): it is still a sticker they assigned, from new stock.
+        expect(mine.body.work.total.stickersAssigned).toEqual(
+          onboarded(1, 0, 1),
+        );
       } finally {
         await prisma.sticker.delete({ where: { id: replacement.id } });
       }
@@ -583,6 +587,7 @@ describe('Counts and lists for officers (e2e)', () => {
     const none = {
       vehiclesOnboarded: { total: 0, imported: 0, added: 0 },
       membersRegistered: 0,
+      stickersAssigned: { total: 0, imported: 0, added: 0 },
     };
 
     it('counts what the caller did, in all and today, with the legacy and new split', async () => {
@@ -591,6 +596,8 @@ describe('Counts and lists for officers (e2e)', () => {
       const mine = {
         vehiclesOnboarded: { total: 2, imported: 1, added: 1 },
         membersRegistered: 1,
+        // Item 74 (GOV-28): an imported-register sticker and a stock one.
+        stickersAssigned: { total: 2, imported: 1, added: 1 },
       };
       expect(response.body.work).toEqual({
         since: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -640,6 +647,130 @@ describe('Counts and lists for officers (e2e)', () => {
       expect(text).not.toMatch(/officer\d|fixture/i);
       expect(text).not.toMatch(/declar/i);
       await request(server).get('/api/v1/reports/my-work').expect(401);
+    });
+  });
+
+  describe('each officer’s work from the start to date (item 75, GOV-29)', () => {
+    const onboarded = (total: number, imported: number, added: number) => ({
+      total,
+      imported,
+      added,
+    });
+    const rowOf = (
+      rows: { officer: { id: string } }[],
+      officer: { id: string },
+    ) => rows.find((row) => row.officer.id === officer.id);
+
+    it('gives each officer’s totals since the start, with their share and stickers', async () => {
+      const response = await get('brancha', '/reports/officers').expect(200);
+      const history = response.body.history;
+
+      expect(history.from).toBeNull();
+      // Officer 2’s member and recorded vehicle are in branch B, outside this area.
+      expect(history.rows).toHaveLength(1);
+      expect(rowOf(history.rows, fixture.officer1)).toEqual({
+        officer: { id: fixture.officer1.id, name: fixture.officer1.name },
+        vehiclesOnboarded: onboarded(2, 1, 1),
+        share: 1,
+        vehiclesRecorded: 1,
+        membersRegistered: 1,
+        stickersAssigned: onboarded(2, 1, 1),
+      });
+      expect(history.totals).toEqual({
+        vehiclesOnboarded: onboarded(2, 1, 1),
+        vehiclesRecorded: 1,
+        membersRegistered: 1,
+        stickersAssigned: onboarded(2, 1, 1),
+      });
+    });
+
+    it('counts what lies in another branch for a caller whose scope reaches it', async () => {
+      const response = await get('admin', '/reports/officers').expect(200);
+      const history = response.body.history;
+
+      expect(rowOf(history.rows, fixture.officer2)).toMatchObject({
+        vehiclesOnboarded: onboarded(0, 0, 0),
+        share: 0,
+        vehiclesRecorded: 1,
+        membersRegistered: 1,
+        stickersAssigned: onboarded(0, 0, 0),
+      });
+      expect(history.totals.membersRegistered).toBe(2);
+      expect(history.totals.vehiclesRecorded).toBe(2);
+    });
+
+    it('takes a range of any length, and refuses one that is not real', async () => {
+      const long = await get(
+        'brancha',
+        '/reports/officers?from=2020-01-01',
+      ).expect(200);
+      expect(long.body.history.rows).toHaveLength(1);
+
+      const past = await get(
+        'brancha',
+        '/reports/officers?from=2020-01-01&to=2020-12-31',
+      ).expect(200);
+      expect(past.body.history.rows).toEqual([]);
+
+      await get('brancha', '/reports/officers?from=2026-02-30').expect(400);
+    });
+
+    it('lists the vehicles an officer onboarded, with each sticker’s origin and no contact detail', async () => {
+      const response = await get(
+        'brancha',
+        `/reports/officers/${fixture.officer1.id}/records`,
+      ).expect(200);
+      const records = response.body.records;
+
+      expect(records.total).toBe(2);
+      expect(records.officer.name).toBe(fixture.officer1.name);
+      const byPlate = Object.fromEntries(
+        records.vehicles.map((v: { plate: string }) => [v.plate, v]),
+      );
+      expect(byPlate['RPT-V3']).toMatchObject({
+        imported: true,
+        stickerOrigin: 'IMPORTED',
+      });
+      expect(byPlate['RPT-V1']).toMatchObject({
+        imported: false,
+        stickerOrigin: 'ADDED',
+      });
+      const text = JSON.stringify(response.body);
+      expect(text).not.toContain(OWNER_PHONE);
+      expect(text).not.toContain(OWNER_ADDRESS);
+      expect(text).not.toContain(CHASSIS);
+      expect(text).not.toMatch(/phone|address|declar/i);
+    });
+
+    it('lists the members an officer registered, without contact details', async () => {
+      const response = await get(
+        'brancha',
+        `/reports/officers/${fixture.officer1.id}/records?kind=members`,
+      ).expect(200);
+
+      expect(response.body.records.total).toBe(1);
+      expect(response.body.records.members).toHaveLength(1);
+      expect(JSON.stringify(response.body)).not.toMatch(/phone|address/i);
+    });
+
+    it('answers one 404 for an officer outside the area and one that does not exist', async () => {
+      const outside = await get(
+        'brancha',
+        `/reports/officers/${fixture.officer2.id}/records?kind=members`,
+      ).expect(404);
+      const missing = await get(
+        'brancha',
+        '/reports/officers/00000000-0000-4000-8000-000000000000/records',
+      ).expect(404);
+      expect(outside.body.error.message).toBe(missing.body.error.message);
+    });
+
+    it('is for a holder of report.read', async () => {
+      await get('reader', '/reports/officers').expect(403);
+      await get(
+        'reader',
+        `/reports/officers/${fixture.officer1.id}/records`,
+      ).expect(403);
     });
   });
 

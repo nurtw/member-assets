@@ -148,6 +148,10 @@ export default function VehicleDetailPage() {
   const searchParams = useSearchParams();
   const justAdded = searchParams.get("added") === "1";
   const sentToAssign = searchParams.get("assign") === "1";
+  // Item 73 (VEH-48): a plate that found an imported vehicle arrives with
+  // ?complete=1, and the form to complete its details opens filled in.
+  const sentToComplete = searchParams.get("complete") === "1";
+  const [completeOpened, setCompleteOpened] = useState(false);
   const [promptClosed, setPromptClosed] = useState(false);
 
   const { data, error, isLoading, mutate } = useSWR<{ vehicle: VehicleDetail }>(
@@ -185,6 +189,12 @@ export default function VehicleDetailPage() {
   // time, and once by anyone else who may amend vehicles. The API says which.
   const canCorrect =
     vehicle !== null && vehicle.isLegacyImport && vehicle.edit.right !== "NONE";
+
+  // Opened once on arrival; closing it does not bring it back.
+  if (sentToComplete && canCorrect && !completeOpened) {
+    setCompleteOpened(true);
+    setCorrecting(true);
+  }
   // The driver is not changed by one edit of an imported vehicle.
   const canChangeDriver =
     vehicle !== null &&
@@ -789,6 +799,7 @@ export default function VehicleDetailPage() {
       {correcting && canCorrect ? (
         <CorrectVehicle
           vehicle={vehicle}
+          completing={sentToComplete}
           onOpenChange={(open) => {
             if (!open) {
               setCorrecting(false);
@@ -796,7 +807,9 @@ export default function VehicleDetailPage() {
           }}
           onSaved={async () => {
             await mutate();
-            toast.success("Vehicle corrected");
+            toast.success(
+              sentToComplete ? "Vehicle details saved" : "Vehicle corrected",
+            );
             setCorrecting(false);
           }}
         />

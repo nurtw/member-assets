@@ -113,7 +113,12 @@ export class VehicleController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const actor = this.actor(request);
-    return { vehicle: await this.vehicles.findOne(actor.userId, id) };
+    return {
+      vehicle: await this.vehicles.findOne(actor.userId, id, {
+        requestId: actor.requestId,
+        ipAddress: actor.ipAddress,
+      }),
+    };
   }
 
   @RequirePermission('vehicle.declare')

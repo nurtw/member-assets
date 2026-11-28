@@ -47,6 +47,10 @@ const n = (value: number) => value.toLocaleString("en-GB");
 const split = (vehicles: OnboardedVehicles) =>
   `${n(vehicles.imported)} legacy · ${n(vehicles.added)} new`;
 
+/** The split beneath a total of stickers assigned (item 74, GOV-28). */
+const stickerSplit = (stickers: OnboardedVehicles) =>
+  `${n(stickers.imported)} imported register · ${n(stickers.added)} new stock`;
+
 function Figure({
   label,
   value,
@@ -145,6 +149,11 @@ function OwnWorkBlock({ today }: { today: string }) {
           label="Members registered"
           value={n(work.total.membersRegistered)}
         />
+        <Figure
+          label="Stickers assigned"
+          value={n(work.total.stickersAssigned.total)}
+          detail={stickerSplit(work.total.stickersAssigned)}
+        />
       </Figures>
 
       <div className="mt-4 border-t border-line pt-3">
@@ -173,11 +182,17 @@ function OwnWorkBlock({ today }: { today: string }) {
             label="Members registered"
             value={n(work.onDay.membersRegistered)}
           />
+          <Figure
+            label="Stickers assigned"
+            value={n(work.onDay.stickersAssigned.total)}
+            detail={stickerSplit(work.onDay.stickersAssigned)}
+          />
         </Figures>
       </div>
 
       <p className="mt-4 text-xs text-muted-foreground">
-        A vehicle is onboarded once its sticker is attached.
+        A vehicle is onboarded once its sticker is attached. Every sticker you
+        attach counts as assigned, a replacement included.
         {work.awaitingSticker > 0
           ? ` ${n(work.awaitingSticker)} ${work.awaitingSticker === 1 ? "vehicle" : "vehicles"} you added ${work.awaitingSticker === 1 ? "has" : "have"} no sticker yet.`
           : ""}

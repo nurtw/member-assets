@@ -37,6 +37,7 @@ import {
   FIELDS_LOCKED_TO_ONE_EDIT,
   driverLinkRight,
   importedEditRight,
+  unitMayBeSet,
   type DeclarationStatus,
   type ImportedEditRight,
   type PermissionAssignments,
@@ -47,6 +48,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { PermissionService } from '../auth/permission.service.js';
 import type { ActorContext } from '../organisation/organisation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { canOnVehicle } from './vehicle-reach.js';
 
 const READ = 'vehicle.read';
 const READ_RESTRICTED = 'vehicle.read_restricted';
@@ -264,15 +266,36 @@ export class VehicleService {
       .map(({ row, showDeclaration }) => this.toSummary(row, showDeclaration));
   }
 
-  async findOne(userId: string, id: string): Promise<VehicleDetail> {
+  async findOne(
+    userId: string,
+    id: string,
+    meta: { requestId?: string | null; ipAddress?: string | null } = {},
+  ): Promise<VehicleDetail> {
     const vehicle = await this.loadVisible(userId, id);
-    const [canReadRestricted, showDeclaration, edit, canRecord] =
+    const [readsRestricted, showDeclaration, edit, canRecord] =
       await Promise.all([
         this.permissions.can(userId, READ_RESTRICTED, vehicle.path),
         this.permissions.can(userId, DECLARE, vehicle.path),
         this.editRight(userId, vehicle),
-        this.permissions.can(userId, RECORD, vehicle.path),
+        canOnVehicle(this.permissions, userId, RECORD, vehicle),
       ]);
+    // VEH-48 (1): whoever may complete an imported vehicle sees its chassis
+    // number too, to check it against the vehicle in front of them.
+    const canReadRestricted =
+      readsRestricted || (vehicle.isLegacyImport && canRecord);
+    if (vehicle.beyondArea) {
+      // Every reach of an imported vehicle outside the caller's area is on the
+      // record, because it shows an owner's contact details (VEH-48 (4)).
+      await this.audit.record({
+        action: 'vehicle.read_imported',
+        subjectType: 'vehicle',
+        subjectId: vehicle.id,
+        organisationId: vehicle.organisationId,
+        actorUserId: userId,
+        requestId: meta.requestId,
+        ipAddress: meta.ipAddress,
+      });
+    }
     const driverLink = driverLinkRight({
       canAmendFully: edit.right === 'ANYTIME',
       canRecord,
@@ -282,6 +305,24 @@ export class VehicleService {
     // Requirement 9A.1 / Decision 6.5 — onboarded is read from the attached
     // sticker, never from the vehicle. The barcode is selected only to tell
     // the two kinds apart; the sticker number stays behind `sticker.attach`.
+    // VEH-48 (3): an imported vehicle with no unit may be given one of its own
+    // branch's in the one edit. The choices come with the vehicle.
+    const unitChoices =
+      edit.right === 'ONCE' &&
+      vehicle.isLegacyImport &&
+      vehicle.unit === null &&
+      vehicle.branch !== null
+        ? await this.prisma.organisation.findMany({
+            where: {
+              level: 'UNIT',
+              isActive: true,
+              path: { startsWith: vehicle.branch.path },
+            },
+            select: { id: true, name: true },
+            orderBy: { name: 'asc' },
+          })
+        : undefined;
+
     const [attached, letter] = await Promise.all([
       this.prisma.sticker.findFirst({
         where: { vehicleId: vehicle.id, attachedAt: { not: null } },
@@ -313,6 +354,7 @@ export class VehicleService {
       // record without one cannot be declared until it is given (VEH-34).
       chassisRecorded: hasChassisNumber(vehicle.chassisVinRestricted),
       edit,
+      ...(unitChoices ? { unitChoices } : {}),
       driverLink,
       owner: vehicle.owner
         ? {
@@ -865,7 +907,8 @@ export class VehicleService {
     const [senior, canUpdate, canRecord] = await Promise.all([
       this.permissions.can(userId, UPDATE_IMPORTED, vehicle.path),
       this.permissions.can(userId, UPDATE, vehicle.path),
-      this.permissions.can(userId, RECORD, vehicle.path),
+      // Item 73: the one edit reaches an imported vehicle anywhere.
+      canOnVehicle(this.permissions, userId, RECORD, vehicle),
     ]);
     return {
       right: importedEditRight({
@@ -921,6 +964,7 @@ export class VehicleService {
         id: true,
         plateNumberDisplay: true,
         declaredByMemberId: true,
+        isLegacyImport: true,
         branch: { select: { id: true, path: true } },
         unit: { select: { id: true, path: true } },
       },
@@ -929,16 +973,25 @@ export class VehicleService {
     let result: PlateCheckResult = { onRecord: false };
     if (standing) {
       const organisation = standing.unit ?? standing.branch;
-      const linkable =
-        organisation !== null &&
-        standing.declaredByMemberId === null &&
-        (await this.permissions.can(actor.userId, READ, organisation.path)) &&
-        (await this.permissions.can(actor.userId, RECORD, organisation.path));
+      const named = {
+        id: standing.id,
+        plateNumberDisplay: standing.plateNumberDisplay,
+      };
+      // Item 73 (VEH-48): an imported vehicle is reached wherever it sits by a
+      // holder of `vehicle.record`; any other, within the caller's area.
+      const vehicle = organisation
+        ? { path: organisation.path, isLegacyImport: standing.isLegacyImport }
+        : null;
+      const reached =
+        vehicle !== null &&
+        (await canOnVehicle(this.permissions, actor.userId, READ, vehicle)) &&
+        (await canOnVehicle(this.permissions, actor.userId, RECORD, vehicle));
+      const linkable = reached && standing.declaredByMemberId === null;
+      const imported = reached && standing.isLegacyImport;
       result = {
         onRecord: true,
-        linkable: linkable
-          ? { id: standing.id, plateNumberDisplay: standing.plateNumberDisplay }
-          : null,
+        linkable: linkable ? named : null,
+        imported: imported ? named : null,
       };
     }
 
@@ -950,6 +1003,7 @@ export class VehicleService {
       after: {
         onRecord: result.onRecord,
         linkable: result.onRecord ? result.linkable !== null : false,
+        imported: result.onRecord ? result.imported !== null : false,
       },
       requestId: actor.requestId,
       ipAddress: actor.ipAddress,
@@ -974,7 +1028,10 @@ export class VehicleService {
     input: LinkDriverInput,
   ): Promise<VehicleSummary> {
     const vehicle = await this.loadVisible(actor.userId, id);
-    await this.require(actor.userId, RECORD, vehicle.path);
+    // Item 73: an imported vehicle's driver may be linked from anywhere.
+    if (!(await canOnVehicle(this.permissions, actor.userId, RECORD, vehicle))) {
+      throw new ForbiddenException();
+    }
     if (vehicle.declaredByMemberId !== null) {
       throw new ConflictException();
     }
@@ -1037,11 +1094,14 @@ export class VehicleService {
     via: 'UPDATE' | 'RECORD',
   ): Promise<VehicleSummary> {
     const vehicle = await this.loadVisible(actor.userId, id);
-    await this.require(
-      actor.userId,
-      via === 'UPDATE' ? UPDATE : RECORD,
-      vehicle.path,
-    );
+    if (via === 'UPDATE') {
+      await this.require(actor.userId, UPDATE, vehicle.path);
+    } else if (
+      // Item 73: the one edit reaches an imported vehicle anywhere.
+      !(await canOnVehicle(this.permissions, actor.userId, RECORD, vehicle))
+    ) {
+      throw new ForbiddenException();
+    }
     if (via === 'RECORD' && !vehicle.isLegacyImport) {
       throw new ConflictException();
     }
@@ -1050,22 +1110,48 @@ export class VehicleService {
       // The one edit of an imported vehicle is used.
       throw new ConflictException();
     }
+
+    // VEH-48 (3): the one edit may give an imported vehicle a unit, while it has
+    // none, within the branch it is already in. Nothing else moves it.
+    let settingUnit = false;
+    let destination: DeclaringOrganisation | null = null;
+    if (input.organisationId) {
+      const target = await this.prisma.organisation.findUnique({
+        where: { id: input.organisationId },
+        select: { level: true, path: true },
+      });
+      settingUnit =
+        right === 'ONCE' &&
+        target !== null &&
+        vehicle.branch !== null &&
+        unitMayBeSet({
+          hasUnit: vehicle.unit !== null,
+          branchPath: vehicle.branch.path,
+          targetLevel: target.level,
+          targetPath: target.path,
+        });
+    }
     if (
       right === 'ONCE' &&
-      FIELDS_LOCKED_TO_ONE_EDIT.some((field) => input[field] !== undefined)
+      FIELDS_LOCKED_TO_ONE_EDIT.some(
+        (field) =>
+          input[field] !== undefined &&
+          !(field === 'organisationId' && settingUnit),
+      )
     ) {
       throw new ForbiddenException();
     }
 
-    let destination: DeclaringOrganisation | null = null;
     if (input.organisationId) {
       destination = await this.resolveDeclaringOrganisation(
         input.organisationId,
       );
-      // Moving a vehicle into another branch or unit needs the permission
-      // there too — a move checks both ends, the same reason moving an
-      // organisation node itself does.
-      await this.require(actor.userId, UPDATE, destination.path);
+      if (!settingUnit) {
+        // Moving a vehicle into another branch or unit needs the permission
+        // there too — a move checks both ends, the same reason moving an
+        // organisation node itself does.
+        await this.require(actor.userId, UPDATE, destination.path);
+      }
     }
 
     const plateNumberNormalized = input.plateNumberDisplay
@@ -1414,11 +1500,15 @@ export class VehicleService {
     if (!organisation) {
       throw new NotFoundException();
     }
-    const allowed = await this.permissions.can(
-      userId,
-      READ,
-      organisation.path,
-    );
+    const inArea = await this.permissions.can(userId, READ, organisation.path);
+    // Item 73 (VEH-48): an imported vehicle is reached by any holder of
+    // `vehicle.record`, wherever it sits.
+    const allowed =
+      inArea ||
+      (await canOnVehicle(this.permissions, userId, READ, {
+        path: organisation.path,
+        isLegacyImport: vehicle.isLegacyImport,
+      }));
     if (!allowed) {
       throw new NotFoundException();
     }
@@ -1427,6 +1517,8 @@ export class VehicleService {
       path: organisation.path,
       organisationId: organisation.id,
       organisationIsActive: organisation.isActive,
+      /** Reached only because it is imported: outside the caller's area. */
+      beyondArea: !inArea,
     };
   }
 

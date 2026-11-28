@@ -2,6 +2,7 @@
 
 import type { OnboardedVehicles, OnboardingReport } from "@nurtw/contracts";
 import { ClipboardList } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 
@@ -60,6 +61,14 @@ export default function OnboardingReportPage() {
       <PageHeader
         title="Onboarding report"
         description="How many vehicles each officer onboarded each day, and how many members they registered. A vehicle is onboarded once its sticker is attached, whether it is a legacy vehicle or a new one. Members who came with the imported register are not counted."
+        actions={
+          <Link
+            href="/reports/officers"
+            className="text-sm font-medium text-link underline-offset-2 hover:underline"
+          >
+            Each officer, since the start
+          </Link>
+        }
       />
 
       <ListToolbar

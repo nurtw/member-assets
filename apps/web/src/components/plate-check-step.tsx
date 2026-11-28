@@ -1,32 +1,50 @@
 "use client";
 
 import type { PlateCheckResult, VehicleSummary } from "@nurtw/contracts";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import { Button, ErrorNotice, Field, Notice, Section, TextInput } from "@/components/ui";
+import {
+  Button,
+  ErrorNotice,
+  Field,
+  Notice,
+  Section,
+  TextInput,
+  buttonVariants,
+} from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { plateStep, type PlateStep } from "@/lib/plate-check";
+import { completeHref, plateStep, type PlateStep } from "@/lib/plate-check";
 
 /**
- * Registration's vehicle step begins with the plate (roadmap item 69, PRD
- * Requirement 9.10 as revised by 1.22, `QUESTIONS.md` VEH-45).
+ * Adding a vehicle begins with the plate (roadmap item 69, PRD Requirement 9.10
+ * as revised by 1.22, `QUESTIONS.md` VEH-45; item 73, VEH-48).
  *
  * Before an officer types a vehicle's details, the System says whether the
- * plate is already on record. One in their area with no driver is linked to
- * the member being registered (`POST /vehicles/:id/driver`, item 70). Any other
- * plate on record is reported, and the officer is told to ask an
- * administrator: the API has not said where the vehicle is, or who drives it.
+ * plate is already on record:
+ * - A new plate goes on to the details (`onNew`).
+ * - An imported vehicle, wherever it sits, is completed on its own page, filled
+ *   in with what is recorded (`onImported`, or a link while registering, so the
+ *   registration is not lost). A member being registered may be linked to it.
+ * - A vehicle in the officer's area with no driver is linked to the member being
+ *   registered (`POST /vehicles/:id/driver`, item 70), or opened.
+ * - Any other plate on record is reported, and the officer is told to ask an
+ *   administrator: the API has not said where the vehicle is, or who drives it.
  */
 export function PlateCheckStep({
   member,
   onNew,
   onLinked,
+  onImported,
 }: {
-  member: { id: string; label: string };
+  /** The member being registered, while registering; absent on "Record a vehicle". */
+  member?: { id: string; label: string };
   /** A plate not on record: go on to the vehicle's details with it. */
   onNew: (plateNumberDisplay: string) => void;
   /** The member was linked as driver to a vehicle already on record. */
-  onLinked: (vehicle: VehicleSummary) => void;
+  onLinked?: (vehicle: VehicleSummary) => void;
+  /** An imported vehicle to complete. Absent while registering: a link is shown. */
+  onImported?: (vehicleId: string) => void;
 }) {
   const [plate, setPlate] = useState("");
   const [step, setStep] = useState<PlateStep | null>(null);
@@ -47,6 +65,10 @@ export function PlateCheckStep({
         onNew(plate.trim());
         return;
       }
+      if (next.kind === "COMPLETE" && onImported) {
+        onImported(next.vehicleId);
+        return;
+      }
       setStep(next);
     } catch (caught) {
       setError(
@@ -60,6 +82,7 @@ export function PlateCheckStep({
   }
 
   async function link(vehicleId: string) {
+    if (!member) return;
     setBusy(true);
     setError(null);
     try {
@@ -70,7 +93,7 @@ export function PlateCheckStep({
       // Ready for the next plate: the vehicle is linked, and offering the link
       // again would only meet the API's refusal.
       again();
-      onLinked(response.vehicle);
+      onLinked?.(response.vehicle);
     } catch (caught) {
       // The API's 409 is generic (Requirement 14.3).
       setError(
@@ -95,6 +118,18 @@ export function PlateCheckStep({
     setError(null);
     setPlate("");
   }
+
+  const checkAnother = (
+    <Button type="button" variant="secondary" onClick={again}>
+      Check another plate
+    </Button>
+  );
+  const linkButton = (vehicleId: string) =>
+    member ? (
+      <Button type="button" disabled={busy} onClick={() => void link(vehicleId)}>
+        {busy ? "Linking…" : `Link ${member.label} as its driver`}
+      </Button>
+    ) : null;
 
   return (
     <div className="grid gap-4">
@@ -130,41 +165,61 @@ export function PlateCheckStep({
             </div>
           </Section>
         </form>
+      ) : step.kind === "COMPLETE" ? (
+        <Notice
+          tone="info"
+          title="This vehicle is in the imported register"
+          action={
+            <div className="flex flex-wrap gap-3">
+              {step.canLink ? linkButton(step.vehicleId) : null}
+              <Link
+                href={completeHref(step.vehicleId)}
+                target="_blank"
+                rel="noopener"
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                Complete its details
+              </Link>
+              {checkAnother}
+            </div>
+          }
+        >
+          {step.plateNumberDisplay} is already on record from the imported
+          register. Its details open filled in, in a new tab, for you to
+          complete; this registration stays open here.
+          {step.canLink && member
+            ? ` You can also link ${member.label} to it as its driver.`
+            : ""}
+        </Notice>
       ) : step.kind === "LINK" ? (
         <Notice
           tone="info"
           title="This vehicle is already on record"
           action={
             <div className="flex flex-wrap gap-3">
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() => void link(step.vehicleId)}
-              >
-                {busy ? "Linking…" : `Link ${member.label} as its driver`}
-              </Button>
-              <Button type="button" variant="secondary" onClick={again}>
-                Check another plate
-              </Button>
+              {member ? (
+                linkButton(step.vehicleId)
+              ) : (
+                <Link
+                  href={`/vehicles/${step.vehicleId}`}
+                  className={buttonVariants()}
+                >
+                  Open it
+                </Link>
+              )}
+              {checkAnother}
             </div>
           }
         >
-          {step.plateNumberDisplay} is on record with no driver linked. Link{" "}
-          {member.label} to it instead of adding it again. Its details stay as
-          they are.
+          {member
+            ? `${step.plateNumberDisplay} is on record with no driver linked. Link ${member.label} to it instead of adding it again. Its details stay as they are.`
+            : `${step.plateNumberDisplay} is on record in your area. Open it instead of adding it again.`}
         </Notice>
       ) : (
-        <Notice
-          tone="caution"
-          title="This plate is already on record"
-          action={
-            <Button type="button" variant="secondary" onClick={again}>
-              Check another plate
-            </Button>
-          }
-        >
-          It cannot be added again, and it is not one you can link here. Ask an
-          administrator to link {member.label} to it.
+        <Notice tone="caution" title="This plate is already on record" action={checkAnother}>
+          It cannot be added again, and it is not one you can open here. Ask an
+          administrator
+          {member ? ` to link ${member.label} to it` : " about it"}.
         </Notice>
       )}
     </div>

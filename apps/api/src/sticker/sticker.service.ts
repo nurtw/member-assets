@@ -38,6 +38,7 @@ import { PermissionService } from '../auth/permission.service.js';
 import { loadEnvironment } from '../config/environment.js';
 import { FeeTypeService } from '../payments/fee-type.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { canOnVehicle } from '../vehicle/vehicle-reach.js';
 import { VehicleLetterService } from '../vehicle-letter/vehicle-letter.service.js';
 
 const ISSUE = 'sticker.issue';
@@ -187,7 +188,14 @@ export class StickerService {
     if (!path) {
       throw new NotFoundException();
     }
-    if (!(await this.permissions.can(actorUserId, ATTACH, path))) {
+    // Item 73 (VEH-48 (5)): an imported vehicle's sticker may be attached by an
+    // enumerator from anywhere; every other vehicle, within the area.
+    if (
+      !(await canOnVehicle(this.permissions, actorUserId, ATTACH, {
+        path,
+        isLegacyImport: vehicle.isLegacyImport,
+      }))
+    ) {
       throw new ForbiddenException();
     }
     // Item 59 (VEH-38): a vehicle needs no route type to be onboarded. Until
@@ -376,6 +384,7 @@ export class StickerService {
         id: true,
         plateNumberNormalized: true,
         routeTypeId: true,
+        isLegacyImport: true,
         branch: { select: { path: true } },
         unit: { select: { path: true } },
       },
@@ -384,7 +393,10 @@ export class StickerService {
     if (
       !vehicle ||
       !path ||
-      !(await this.permissions.can(actorUserId, ATTACH, path))
+      !(await canOnVehicle(this.permissions, actorUserId, ATTACH, {
+        path,
+        isLegacyImport: vehicle.isLegacyImport,
+      }))
     ) {
       throw new NotFoundException();
     }
@@ -563,6 +575,7 @@ export class StickerService {
       select: {
         id: true,
         plateNumberNormalized: true,
+        isLegacyImport: true,
         branch: { select: { path: true } },
         unit: { select: { path: true } },
       },
@@ -571,7 +584,10 @@ export class StickerService {
     if (
       !vehicle ||
       !path ||
-      !(await this.permissions.can(actorUserId, ATTACH, path))
+      !(await canOnVehicle(this.permissions, actorUserId, ATTACH, {
+        path,
+        isLegacyImport: vehicle.isLegacyImport,
+      }))
     ) {
       throw new NotFoundException();
     }

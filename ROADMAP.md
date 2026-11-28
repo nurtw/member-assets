@@ -99,7 +99,10 @@ Each item is independently completable and independently testable. Status values
 | 69 | plate-check-first | §9 Requirement 9.10 (rev. 1.22); VEH-45 | done (26 Nov; pushed) | [plan](plans/69-plate-check-first.md) |
 | 70 | enumerator-links-driver | §9 Requirement 9.11 (rev. 1.22), §16; VEH-46; amends VEH-40 | done (26 Nov; pushed; Neon seeded) | [plan](plans/70-enumerator-links-driver.md) |
 | 71 | onboarded-vehicles-list | §9 Requirement 9.15 (rev. 1.22); VEH-47; amends GOV-21 for the list | done (26 Nov; pushed) | [plan](plans/71-onboarded-vehicles-list.md) |
-| 72 | executive-dashboard | §13 Requirement 13.9 (rev. 1.22); GOV-27; member count waits on EXT-22 | done (26 Nov, vehicle figures; not pushed; `db:seed` on Neon on a go-ahead) | [plan](plans/72-executive-dashboard.md) |
+| 72 | executive-dashboard | §13 Requirement 13.9 (rev. 1.22); GOV-27; member count waits on EXT-22 | done (26 Nov, vehicle figures; pushed; Neon seeded) | [plan](plans/72-executive-dashboard.md) |
+| 73 | add-vehicle-plate-first | §9 Requirements 9.10, 9.11 (rev. 1.23); VEH-48; amends VEH-40, VEH-45, VEH-46 for imported vehicles | done (28 Nov) | [plan](plans/73-add-vehicle-plate-first.md) |
+| 74 | enumerator-stickers-assigned | §9 Requirement 9.14 (rev. 1.23); GOV-28 | done (28 Nov) | [plan](plans/74-enumerator-stickers-assigned.md) |
+| 75 | officer-history | §9 Requirement 9.14 (rev. 1.23); GOV-29; amends item 66 | done (28 Nov) | [plan](plans/75-officer-history.md) |
 
 ### Item summaries
 
@@ -576,6 +579,28 @@ the Ministry of Transport's figures, from the same rule and rounding, under
 
 Build 70 before 69. Every item waits on its question being answered, or on the owner
 accepting the recommendation written there.
+
+### Items 73 to 75 (the owner's voice note of 28 November 2026)
+
+**73 — add-vehicle-plate-first.** *VEH-48.* "Record a vehicle" starts with the plate, as
+registration does (item 69). An imported vehicle, wherever it sits, opens filled in with
+everything recorded; any holder of `vehicle.record` may complete it as their one edit, set its
+unit within its own branch, link its driver, and attach its sticker.
+
+**74 — enumerator-stickers-assigned.** *GOV-28.* The enumerator's Home adds their own stickers
+assigned, imported register and new stock, in all and on the chosen day.
+
+**75 — officer-history.** *GOV-29.* Each officer's totals for any range, "since the start"
+included, with their share of all vehicles onboarded and the records behind the counts, under
+`report.read` within the reader's area.
+
+```text
+69 + 70 + 62 --> 73 add vehicle, plate first
+68 ----------> 74 stickers on the enumerator's Home --> 75 officer history
+66 ----------------------------------------------------^
+```
+
+Build 73, then 74, then 75: 75 reuses 74's sticker count.
 
 ## Open questions
 
