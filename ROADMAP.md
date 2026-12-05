@@ -103,8 +103,8 @@ Each item is independently completable and independently testable. Status values
 | 73 | add-vehicle-plate-first | §9 Requirements 9.10, 9.11 (rev. 1.23); VEH-48; amends VEH-40, VEH-45, VEH-46 for imported vehicles | done (28 Nov) | [plan](plans/73-add-vehicle-plate-first.md) |
 | 74 | enumerator-stickers-assigned | §9 Requirement 9.14 (rev. 1.23); GOV-28 | done (28 Nov) | [plan](plans/74-enumerator-stickers-assigned.md) |
 | 75 | officer-history | §9 Requirement 9.14 (rev. 1.23); GOV-29; amends item 66 | done (28 Nov) | [plan](plans/75-officer-history.md) |
-| 76 | alternate-declaration | §9 Requirement 9.16 (rev. 1.24); VEH-49; amends Requirements 9.5, 9.7 | built (5 Dec), not released | [plan](plans/76-alternate-declaration.md) |
-| 77 | external-onboarding | §12 Requirement 12.12 (rev. 1.24); EXT-23 | built (5 Dec), not released | [plan](plans/77-external-onboarding.md) |
+| 76 | alternate-declaration | §9 Requirement 9.16 (rev. 1.24); VEH-49; amends Requirements 9.5, 9.7 | done (5 Dec) | [plan](plans/76-alternate-declaration.md) |
+| 77 | external-onboarding | §12 Requirement 12.12 (rev. 1.24); EXT-23 | done (5 Dec) | [plan](plans/77-external-onboarding.md) |
 
 ### Item summaries
 

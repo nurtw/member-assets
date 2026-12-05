@@ -8,22 +8,19 @@ control, docs, plans, commits, and fixtures; the previous operator is never name
 
 ## Status
 
-Items up to 75 are done, pushed, and live.
+Items up to 77 are done, pushed, and live. 76 and 77 (VEH-49, EXT-23; PRD 1.24) were
+released on 5 December as `211f8f4`: both migrations applied to Neon, DigitalOcean ACTIVE,
+Vercel success, the `/onboarding` routes answering 401 without a token.
 
 ## Active roadmap item
 
-**76 and 77 are built and tested, not committed, not released** (`plans/76-*`, `77-*`;
-VEH-49, EXT-23; PRD 1.24). Next: the owner's go-ahead to commit, apply the migrations to
-Neon, and push.
+None in progress. Next, by the super administrator on `/organisations`: approve the
+Ministry's pending application (telephone or letter confirmation, agreement reference and
+date), with the scope `vehicle:onboard` and a **new** disclosure profile naming
+`driver_name`.
 
-## Release steps
-
-1. `db:deploy` against Neon **before** the push: `20261203090000_declaration_turn`,
-   `20261203100000_external_onboarding`. No new permission, so no `db:seed`.
-2. Push; confirm DigitalOcean and Vercel.
-3. Super administrator, on `/organisations`: approve the Ministry's pending application
-   (telephone or letter confirmation, agreement reference and date), with the scope
-   `vehicle:onboard` and a **new** disclosure profile naming `driver_name`.
+Neon's only compute is in `aws-us-east-2`; `OPERATIONS.md` §7 says production data is in
+an EU region. Raise with the owner.
 
 ## Current state
 
