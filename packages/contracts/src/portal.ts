@@ -141,6 +141,8 @@ export const PORTAL_USAGE_LABELS: Readonly<Record<PortalUsageClass, string>> = {
   MATCH: 'Matches',
   NO_MATCH: 'No match',
   TOTALS: 'Totals and metadata',
+  SEARCH: 'Register searches',
+  ADDED: 'Vehicles added',
   LIMITED: 'Stopped by a limit',
   REFUSED: 'Credential refused',
   INVALID_REQUEST: 'Malformed requests',

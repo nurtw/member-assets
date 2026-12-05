@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
+import { DuplicatePlateException } from './duplicate-plate.exception.js';
 import { buildErrorResponse, resolveRequestId } from './error-response.js';
 import { redactUrl } from './request-logging.middleware.js';
 import { SecondFactorRequiredException } from './second-factor.exception.js';
@@ -73,7 +74,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const details =
       exception instanceof ValidationException ||
-      exception instanceof SecondFactorRequiredException
+      exception instanceof SecondFactorRequiredException ||
+      exception instanceof DuplicatePlateException
         ? exception.issues
         : undefined;
 

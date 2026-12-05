@@ -107,6 +107,10 @@ These come from PRD §4 and are not negotiable design preferences — they are t
    enquiry — matched or unmatched, internal or external — must never create, complete, or
    reactivate a declaration. The verification path holds no write capability to
    declaration, sticker, card, member, or payment tables. See PRD §9.5–9.6.
+   **One rule declares without a person** (item 76, VEH-49, the owner's direction of
+   2 December 2026): every other vehicle is declared at its first sticker. It belongs to
+   the attachment, never to a verification. And a vehicle an organisation holding
+   `vehicle:onboard` adds is declared as it is added (item 77, EXT-23).
    **An active sticker is what verifies** (item 57, PRD revision 1.19, reversing VEH-22): a
    vehicle need not be declared to verify, and declaring only counts it in the external
    total. A suspended, retired, disputed, or archived vehicle never verifies.
@@ -1225,6 +1229,52 @@ The owner's answers of 28 November 2026, departing from the recommendation knowi
   telephone, address, chassis number, or declared figure; `report.e2e-spec.ts` checks the
   words. Like the other reports, they record no audit event.
 - **Screens:** `/reports/officers` and `/reports/officers/[id]`, under Reports.
+
+### Every other vehicle declared (item 76, VEH-49)
+
+PRD Requirement 9.16, from the owner's voice note of 2 December 2026. It lets vehicles be
+counted while the super administrator is away; they declare the rest at their own pace.
+
+- **One count for the whole System**, in the one-row `declaration_turn` table. Odd turns
+  declare (the first is declared), even turns leave the vehicle on record.
+- **A turn is taken at a vehicle's first sticker**, inside `StickerService.attach`'s
+  transaction (`takeDeclarationTurn`), by one atomic `UPDATE … RETURNING`. Never
+  read-then-write the count, and never reset it: a suite that pins it restores it.
+- **No turn** for a replacement or later sticker, a vehicle already declared (by hand
+  included: manual declarations are kept apart), one retired or archived, or one whose
+  plate another vehicle holds active (`takesTurn` in `packages/domain`).
+- A suspended or disputed vehicle keeps its status when its turn declares it.
+- **Audited with no officer**: `vehicle.declare` with `after.by: 'TURN'`, or
+  `vehicle.declaration_turn` for a turn that does not declare.
+- **Nothing tells the officer which way it went** (VEH-43). The attach response and every
+  read by someone without `vehicle.declare` are unchanged.
+- A new way of attaching a first sticker must take the turn too.
+
+### Adding vehicles from outside (item 77, EXT-23)
+
+PRD Requirement 12.12. The Ministry of Transport adds vehicles and their drivers.
+`src/onboarding/`, three routes under `/onboarding`, each `@RequireScope('vehicle:onboard')`.
+
+- **Search first** (`POST /onboarding/vehicles/search`): `ON_REGISTER` or
+  `NOT_ON_REGISTER` by `RECORD_BLOCKING_STATUSES`, the rule that refuses a duplicate.
+  Fields are `ONBOARDING_SEARCH_FIELDS` narrowed by the profile, projected `EXTERNAL`.
+- **`driver_name` is the one external field naming a person**, the owner's choice. It is in
+  no verification check (`EXTERNAL_CHECK_FIELDS`), and a test fails if it is added to one.
+  No seeded profile names it.
+- **Adding is one transaction**, with an advisory lock on the plate and then the telephone.
+  The vehicle is `ACTIVE` and declared, in a unit the caller names, with
+  `addedByApiClientId`. It takes no declaration turn, and counts only once a sticker is on.
+- **The driver is linked** to the one active member holding the telephone number
+  (`driverMatch`), or else registered through `MembershipService.registerInTransaction`,
+  the officers' own writes. That registration has no officer (`registeredByApiClientId`),
+  so nobody holds the one correction. The answer never says which happened.
+- **A duplicate is `DuplicatePlateException`**: 409 with `details` naming the plate. It is
+  one of three errors that carry detail; do not add detail to the other 409s here.
+- **No answer mentions declaring.** Audited with the organisation as the actor.
+- **Search is not observed by abuse detection** (only decided checks are): searching a fleet
+  that is not yet on the register would otherwise pause the Ministry. Rate limits apply.
+- A release adds the scope; an officer grants it to the organisation, with a profile naming
+  `driver_name` if it is to see the driver.
 
 ### Declaring several vehicles at once (item 63, VEH-38)
 

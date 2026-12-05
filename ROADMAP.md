@@ -103,6 +103,8 @@ Each item is independently completable and independently testable. Status values
 | 73 | add-vehicle-plate-first | §9 Requirements 9.10, 9.11 (rev. 1.23); VEH-48; amends VEH-40, VEH-45, VEH-46 for imported vehicles | done (28 Nov) | [plan](plans/73-add-vehicle-plate-first.md) |
 | 74 | enumerator-stickers-assigned | §9 Requirement 9.14 (rev. 1.23); GOV-28 | done (28 Nov) | [plan](plans/74-enumerator-stickers-assigned.md) |
 | 75 | officer-history | §9 Requirement 9.14 (rev. 1.23); GOV-29; amends item 66 | done (28 Nov) | [plan](plans/75-officer-history.md) |
+| 76 | alternate-declaration | §9 Requirement 9.16 (rev. 1.24); VEH-49; amends Requirements 9.5, 9.7 | built (5 Dec), not released | [plan](plans/76-alternate-declaration.md) |
+| 77 | external-onboarding | §12 Requirement 12.12 (rev. 1.24); EXT-23 | built (5 Dec), not released | [plan](plans/77-external-onboarding.md) |
 
 ### Item summaries
 
@@ -601,6 +603,24 @@ included, with their share of all vehicles onboarded and the records behind the 
 ```
 
 Build 73, then 74, then 75: 75 reuses 74's sticker count.
+
+### Items 76 and 77 (the owner's voice note of 2 December 2026)
+
+**76 — alternate-declaration.** *VEH-49.* When a vehicle not yet declared has its first
+sticker attached, it takes a turn in one count for the whole System: the first declared, the
+next kept on record, and so on. Declaring by hand takes no turn.
+
+**77 — external-onboarding.** *EXT-23.* An organisation holding `vehicle:onboard` (the
+Ministry of Transport) reads the units, searches the register by plate, and adds a vehicle
+with its driver: the driver is linked by telephone or registered as a member, and the vehicle
+is declared at once. Its search may show the driver's name (`driver_name`).
+
+```text
+17 + 68 --> 76 every other vehicle declared at its first sticker
+11 + 12 + 61 --> 77 the Ministry adds vehicles and drivers (declared, so no turn in 76)
+```
+
+Build 76, then 77.
 
 ## Open questions
 

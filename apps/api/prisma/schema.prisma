@@ -527,6 +527,11 @@ model MembershipApplication {
   /// is now also the one person who gets a single correction (`correctedAt`).
   createdByUserId String? @map("created_by_user_id") @db.Uuid
 
+  /// Item 77 (EXT-23) — the outside organisation that registered the member
+  /// through the API, with its driver's vehicle. Null for an officer's
+  /// registration. Such a registration has no officer, so no one-off correction.
+  registeredByApiClientId String? @map("registered_by_api_client_id") @db.Uuid
+
   /// When the registering officer used their one correction (item 61). An
   /// administrator's corrections are not counted: they may correct at any time.
   correctedAt DateTime? @map("corrected_at")
@@ -539,9 +544,10 @@ model MembershipApplication {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  member         Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
-  createdByUser  User?   @relation("ApplicationCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  reviewedByUser User?   @relation("ApplicationReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  member                Member?    @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  createdByUser         User?      @relation("ApplicationCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  reviewedByUser        User?      @relation("ApplicationReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  registeredByApiClient ApiClient? @relation("ApplicationRegisteredByClient", fields: [registeredByApiClientId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@map("membership_application")
@@ -743,6 +749,11 @@ model Vehicle {
   /// not set it.
   importedEditedAt DateTime? @map("imported_edited_at")
 
+  /// Item 77 (EXT-23) — the outside organisation that added the vehicle through
+  /// the API (the Ministry of Transport). Such a vehicle is declared at once.
+  /// Null for every vehicle an officer added or the migration imported.
+  addedByApiClientId String? @map("added_by_api_client_id") @db.Uuid
+
   /// The legacy `vehicles_full.csv` row id this declaration was migrated
   /// from — the migration script's idempotency key, same reasoning as
   /// `Member.legacyId`. Null for every declaration made through the API.
@@ -759,6 +770,7 @@ model Vehicle {
   declaredByMember Member?          @relation(fields: [declaredByMemberId], references: [id], onDelete: Restrict)
   branch           Organisation?    @relation("VehicleBranch", fields: [branchId], references: [id], onDelete: Restrict)
   unit             Organisation?    @relation("VehicleUnit", fields: [unitId], references: [id], onDelete: Restrict)
+  addedByApiClient ApiClient?       @relation("VehicleAddedByClient", fields: [addedByApiClientId], references: [id], onDelete: Restrict)
 
   owner            VehicleOwner?
   stickers         Sticker[]
@@ -1349,10 +1361,10 @@ model ApiClient {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  disclosureProfile DisclosureProfile? @relation(fields: [disclosureProfileId], references: [id], onDelete: Restrict)
-  registeredByUser  User?              @relation("ApiClientRegisteredBy", fields: [registeredByUserId], references: [id], onDelete: SetNull)
-  approvedByUser    User?              @relation("ApiClientApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
-  limitProfile      RateLimitProfile   @relation(fields: [rateLimitProfile], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  disclosureProfile DisclosureProfile?      @relation(fields: [disclosureProfileId], references: [id], onDelete: Restrict)
+  registeredByUser  User?                   @relation("ApiClientRegisteredBy", fields: [registeredByUserId], references: [id], onDelete: SetNull)
+  approvedByUser    User?                   @relation("ApiClientApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  limitProfile      RateLimitProfile        @relation(fields: [rateLimitProfile], references: [code], onDelete: Restrict, onUpdate: Restrict)
   tokens            ApiToken[]
   scopes            ApiClientScope[]
   requests          ApiRequestLog[]
@@ -1364,6 +1376,9 @@ model ApiClient {
   portalAccount     PortalAccount?
   /// The invitation it applied through, if any (item 33, EXT-21).
   invitation        PortalInvitation?
+  /// Item 77 (EXT-23) — what it added through `vehicle:onboard`.
+  vehiclesAdded     Vehicle[]               @relation("VehicleAddedByClient")
+  registrations     MembershipApplication[] @relation("ApplicationRegisteredByClient")
 
   @@index([status])
   @@map("api_client")
@@ -1770,6 +1785,19 @@ model AuditEvent {
   @@index([action, createdAt])
   @@index([createdAt])
   @@map("audit_event")
+}
+
+/// Item 76 (`QUESTIONS.md` VEH-49, PRD Requirement 9.16) — the one count of
+/// turns for the whole System. A vehicle not yet declared takes the next turn
+/// when its first sticker is attached; odd turns declare it. One row, created
+/// by the migration; a turn is one atomic `UPDATE … RETURNING`, inside the
+/// attachment's transaction, so two attachments never share a turn.
+model DeclarationTurn {
+  id        Int      @id
+  taken     BigInt   @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("declaration_turn")
 }
 
 /// PRD Requirement 14.1 and 13.3 — limits, quotas, and the suppression threshold

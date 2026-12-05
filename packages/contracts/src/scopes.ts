@@ -23,6 +23,7 @@ export const API_SCOPES = [
   'aggregate:vehicles:read',
   'organization:metadata:read',
   'audit:client:read',
+  'vehicle:onboard',
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -45,6 +46,8 @@ export const API_SCOPE_DESCRIPTIONS: Readonly<Record<ApiScope, string>> = {
   'organization:metadata:read':
     'Read the branch, unit, and category labels needed to interpret a response.',
   'audit:client:read': 'Read the organisation’s own usage summary.',
+  'vehicle:onboard':
+    'Add vehicles and their drivers to the register. A vehicle added is declared at once.',
 };
 
 export function isApiScope(value: string): value is ApiScope {

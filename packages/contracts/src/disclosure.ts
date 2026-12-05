@@ -59,6 +59,12 @@ export const DISCLOSURE_FIELD_LABELS: Readonly<
     description:
       'On a check of a plate and a sticker together, whether the sticker belongs to that plate.',
   },
+  driver_name: {
+    label: 'Driver’s name',
+    check: 'VEHICLE',
+    description:
+      'The name of the member linked as the driver. Given only to an organisation that adds vehicles, on its search by plate.',
+  },
   membership_status: {
     label: 'Membership status',
     check: 'MEMBERSHIP',

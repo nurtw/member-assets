@@ -737,6 +737,9 @@ describe('Organisation portal (e2e)', () => {
         // The forged code is one of these, and is never told apart.
         NO_MATCH: 3,
         TOTALS: 2,
+        // Only an organisation that adds vehicles has these (item 77).
+        SEARCH: 0,
+        ADDED: 0,
         LIMITED: 1,
         REFUSED: 1,
         INVALID_REQUEST: 1,

@@ -20,6 +20,8 @@ export type ApplicantConfirmation = (typeof APPLICANT_CONFIRMATIONS)[number];
  *
  * - `MATCH`, `NO_MATCH`: a verification the System answered.
  * - `TOTALS`: a total, or the metadata it is filtered by.
+ * - `SEARCH`, `ADDED`: an organisation that adds vehicles searching the
+ *   register, and a vehicle it added (item 77). Neither is a verification.
  * - `LIMITED`: refused by a limit or a pause (`429`).
  * - `REFUSED`: the credential or its scope was not accepted (`401`, `403`).
  * - `INVALID_REQUEST`: the request itself was malformed (`400`).
@@ -28,6 +30,8 @@ export const PORTAL_USAGE_CLASSES = [
   'MATCH',
   'NO_MATCH',
   'TOTALS',
+  'SEARCH',
+  'ADDED',
   'LIMITED',
   'REFUSED',
   'INVALID_REQUEST',
@@ -75,6 +79,11 @@ export function portalUsageClass(request: {
     case 'SUPPRESSED':
     case 'METADATA':
       return 'TOTALS';
+    case 'ON_REGISTER':
+    case 'NOT_ON_REGISTER':
+      return 'SEARCH';
+    case 'ADDED':
+      return 'ADDED';
     default:
       return 'OTHER';
   }
@@ -86,6 +95,8 @@ export function emptyUsageTally(): Record<PortalUsageClass, number> {
     MATCH: 0,
     NO_MATCH: 0,
     TOTALS: 0,
+    SEARCH: 0,
+    ADDED: 0,
     LIMITED: 0,
     REFUSED: 0,
     INVALID_REQUEST: 0,

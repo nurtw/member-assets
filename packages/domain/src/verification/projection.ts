@@ -37,6 +37,12 @@ export const VERIFICATION_FIELDS = {
   attached_at: 'EXTERNAL',
   /** Combined checks only. */
   plate_matches_sticker: 'EXTERNAL',
+  /**
+   * The linked member's name. In no check's fields (`EXTERNAL_CHECK_FIELDS`):
+   * only the register search of an organisation that adds vehicles carries it
+   * (`ONBOARDING_SEARCH_FIELDS`, item 77, EXT-23).
+   */
+  driver_name: 'EXTERNAL',
   /** Membership checks only. */
   membership_status: 'EXTERNAL',
   card_status: 'EXTERNAL',
@@ -99,6 +105,7 @@ export interface VerificationValues {
   organizational_unit: string | null;
   attached_at: string | null;
   plate_matches_sticker: boolean | null;
+  driver_name: string | null;
   membership_status: string | null;
   card_status: string | null;
   designation: string | null;

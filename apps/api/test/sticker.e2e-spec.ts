@@ -111,6 +111,7 @@ describe('Sticker issuance and attachment (e2e)', () => {
 
     await buildUser('issuer', ['sticker.issue']);
     await buildUser('attacher', ['sticker.attach', 'vehicle.read']);
+    await buildUser('attacher2', ['sticker.attach', 'vehicle.read']);
     await buildUser('bystander', ['vehicle.read']);
     await buildUser('verifier', ['verification.perform']);
     await buildUser('stocker', ['sticker.stock_intake']);
@@ -128,6 +129,7 @@ describe('Sticker issuance and attachment (e2e)', () => {
     for (const who of [
       'issuer',
       'attacher',
+      'attacher2',
       'bystander',
       'verifier',
       'stocker',
@@ -263,7 +265,7 @@ describe('Sticker issuance and attachment (e2e)', () => {
       expect(response.body.sticker.vehicleId).toBe(vehicle.id);
       expect(response.body.sticker.attachedAt).not.toBeNull();
 
-      // Attach never promotes the vehicle's own declaration status.
+      // A vehicle already active takes no turn (item 76) and stays as it was.
       const reloaded = await prisma.vehicle.findUniqueOrThrow({
         where: { id: vehicle.id },
       });
@@ -596,12 +598,7 @@ describe('Sticker issuance and attachment (e2e)', () => {
         where: { id: sticker.id },
       });
       expect(after.attachedAt).not.toBeNull();
-      const stored = await prisma.vehicle.findUniqueOrThrow({
-        where: { id: vehicle.id },
-      });
-      // Attaching never declares.
-      expect(stored.status).toBe('ON_RECORD');
-      expect(stored.declaredAt).toBeNull();
+      // Whether it is declared is its turn's to say (item 76), tested below.
     });
   });
 
@@ -1055,6 +1052,196 @@ describe('Sticker issuance and attachment (e2e)', () => {
           .send({ reason: 'e2e: nothing to reissue' })
           .expect(404);
       });
+    });
+  });
+
+  describe('every other vehicle declared (item 76, VEH-49)', () => {
+    let takenBefore: bigint;
+
+    beforeAll(async () => {
+      const row = await prisma.declarationTurn.findUniqueOrThrow({
+        where: { id: 1 },
+      });
+      takenBefore = row.taken;
+    });
+
+    // One count for the whole System, so each case starts it at a known value.
+    beforeEach(async () => {
+      await prisma.declarationTurn.update({
+        where: { id: 1 },
+        data: { taken: 0n },
+      });
+    });
+
+    afterAll(async () => {
+      await prisma.declarationTurn.update({
+        where: { id: 1 },
+        data: { taken: takenBefore },
+      });
+    });
+
+    async function vehicleOnRecord(
+      plateSuffix: string,
+      status: 'ON_RECORD' | 'SUSPENDED' = 'ON_RECORD',
+    ) {
+      const vehicle = await declareVehicle(plateSuffix);
+      return prisma.vehicle.update({
+        where: { id: vehicle.id },
+        data: { status, declaredAt: null },
+      });
+    }
+
+    async function attachTo(vehicleId: string, who = 'attacher') {
+      const issued = await issueSticker();
+      const payment = await confirmedPayment(vehicleId);
+      return request(server)
+        .post('/api/v1/stickers/attach')
+        .set('Cookie', cookies[who]!)
+        .send({ stickerId: issued.id, vehicleId, paymentId: payment.id });
+    }
+
+    async function stored(vehicleId: string) {
+      return prisma.vehicle.findUniqueOrThrow({
+        where: { id: vehicleId },
+        select: { status: true, declaredAt: true },
+      });
+    }
+
+    async function turnsTaken() {
+      const row = await prisma.declarationTurn.findUniqueOrThrow({
+        where: { id: 1 },
+      });
+      return Number(row.taken);
+    }
+
+    function eventsFor(vehicleId: string) {
+      return prisma.auditEvent.findMany({
+        where: {
+          subjectId: vehicleId,
+          action: { in: ['vehicle.declare', 'vehicle.declaration_turn'] },
+        },
+      });
+    }
+
+    it('declares the first, leaves the second, declares the third, whoever attaches', async () => {
+      const first = await vehicleOnRecord('TN1');
+      const second = await vehicleOnRecord('TN2');
+      const third = await vehicleOnRecord('TN3');
+
+      expect((await attachTo(first.id)).status).toBe(201);
+      expect((await attachTo(second.id, 'attacher2')).status).toBe(201);
+      expect((await attachTo(third.id)).status).toBe(201);
+
+      expect((await stored(first.id)).status).toBe('ACTIVE');
+      expect((await stored(first.id)).declaredAt).not.toBeNull();
+      expect(await stored(second.id)).toEqual({
+        status: 'ON_RECORD',
+        declaredAt: null,
+      });
+      expect((await stored(third.id)).declaredAt).not.toBeNull();
+      expect(await turnsTaken()).toBe(3);
+
+      // The System declared it: the audit names no officer.
+      const [declared] = await eventsFor(first.id);
+      expect(declared).toMatchObject({
+        action: 'vehicle.declare',
+        actorUserId: null,
+      });
+      expect(declared!.afterValue).toMatchObject({ by: 'TURN', turn: 1 });
+      const [kept] = await eventsFor(second.id);
+      expect(kept).toMatchObject({
+        action: 'vehicle.declaration_turn',
+        actorUserId: null,
+      });
+      expect(kept!.afterValue).toMatchObject({ turn: 2, declared: false });
+    });
+
+    it('tells the officer attaching nothing about which way the turn went', async () => {
+      const vehicle = await vehicleOnRecord('TN4');
+      const response = await attachTo(vehicle.id);
+      expect(response.status).toBe(201);
+      expect(JSON.stringify(response.body)).not.toMatch(/declar/i);
+
+      const read = await request(server)
+        .get(`/api/v1/vehicles/${vehicle.id}`)
+        .set('Cookie', cookies.attacher!)
+        .expect(200);
+      expect(read.body.vehicle.status).toBeUndefined();
+      expect(read.body.vehicle.declaredAt).toBeUndefined();
+    });
+
+    it('gives a declared vehicle no turn', async () => {
+      const vehicle = await declareVehicle('TN5');
+      await prisma.vehicle.update({
+        where: { id: vehicle.id },
+        data: { declaredAt: new Date() },
+      });
+      expect((await attachTo(vehicle.id)).status).toBe(201);
+      expect(await turnsTaken()).toBe(0);
+    });
+
+    it('gives a later sticker no turn', async () => {
+      const vehicle = await vehicleOnRecord('TN6');
+      await prisma.sticker.create({
+        data: {
+          stickerQrId: `${TAG}-turn-earlier`,
+          templateVersion: 'v1',
+          status: 'DAMAGED',
+          vehicleId: vehicle.id,
+          attachedAt: new Date('2026-01-01T00:00:00Z'),
+        },
+      });
+      expect((await attachTo(vehicle.id)).status).toBe(201);
+      expect(await turnsTaken()).toBe(0);
+      expect((await stored(vehicle.id)).declaredAt).toBeNull();
+    });
+
+    it('leaves a suspended vehicle suspended when its turn declares it', async () => {
+      const vehicle = await vehicleOnRecord('TN7', 'SUSPENDED');
+      expect((await attachTo(vehicle.id)).status).toBe(201);
+      const after = await stored(vehicle.id);
+      expect(after.status).toBe('SUSPENDED');
+      expect(after.declaredAt).not.toBeNull();
+    });
+
+    it('gives no turn while another vehicle holds the plate', async () => {
+      await declareVehicle('TN8');
+      const claimant = await vehicleOnRecord('TN8X');
+      await prisma.vehicle.update({
+        where: { id: claimant.id },
+        data: { plateNumberNormalized: 'E2ESTKTN8' },
+      });
+      expect((await attachTo(claimant.id)).status).toBe(201);
+      expect(await turnsTaken()).toBe(0);
+      expect((await stored(claimant.id)).declaredAt).toBeNull();
+    });
+
+    it('spends no turn on a refused attachment', async () => {
+      const vehicle = await vehicleOnRecord('TN9');
+      const issued = await issueSticker();
+      const payment = await confirmedPayment(vehicle.id, 'LEVY');
+      await request(server)
+        .post('/api/v1/stickers/attach')
+        .set('Cookie', cookies.attacher!)
+        .send({
+          stickerId: issued.id,
+          vehicleId: vehicle.id,
+          paymentId: payment.id,
+        })
+        .expect(409);
+      expect(await turnsTaken()).toBe(0);
+    });
+
+    it('never gives two attachments the same turn', async () => {
+      const a = await vehicleOnRecord('TNA');
+      const b = await vehicleOnRecord('TNB');
+      const responses = await Promise.all([attachTo(a.id), attachTo(b.id)]);
+      expect(responses.map((r) => r.status)).toEqual([201, 201]);
+      expect(await turnsTaken()).toBe(2);
+      const declared = [await stored(a.id), await stored(b.id)].filter(
+        (vehicle) => vehicle.declaredAt !== null,
+      );
+      expect(declared).toHaveLength(1);
     });
   });
 
@@ -1665,6 +1852,10 @@ describe('Sticker issuance and attachment (e2e)', () => {
     });
     await prisma.payment.deleteMany({
       where: { paystackReference: { contains: TAG } },
+    });
+    // A turn's audit events name no officer, so they go by their subject.
+    await prisma.auditEvent.deleteMany({
+      where: { subjectId: { in: vehicleIds } },
     });
     await prisma.vehicle.deleteMany({ where: { id: { in: vehicleIds } } });
     await prisma.auditEvent.deleteMany({

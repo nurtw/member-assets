@@ -153,7 +153,7 @@ export interface MembershipCheck {
 }
 
 /** Every catalogue field `null`, for a check to fill in what it found. */
-function emptyValues(): VerificationValues {
+export function emptyValues(): VerificationValues {
   return {
     plate_number: null,
     vehicle_category: null,
@@ -161,6 +161,7 @@ function emptyValues(): VerificationValues {
     organizational_unit: null,
     attached_at: null,
     plate_matches_sticker: null,
+    driver_name: null,
     membership_status: null,
     card_status: null,
     designation: null,

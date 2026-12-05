@@ -193,6 +193,18 @@ export {
 } from './vehicle/imported-reach.js';
 
 export {
+  takesTurn,
+  turnDeclares,
+  type TurnCandidate,
+} from './vehicle/alternate-declaration.js';
+
+export {
+  driverMatch,
+  ONBOARDING_SEARCH_FIELDS,
+  onboardingSearchFields,
+} from './onboarding/onboarding.js';
+
+export {
   DEFAULT_FEE_SCHEDULES,
   calculateContractorFee,
   calculateFees,

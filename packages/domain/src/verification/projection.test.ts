@@ -19,6 +19,7 @@ function values(): VerificationValues {
     organizational_unit: 'Unit 4',
     attached_at: '2026-10-01T09:00:00.000Z',
     plate_matches_sticker: true,
+    driver_name: 'Synthetic Driver',
     membership_status: 'ACTIVE',
     card_status: 'ACTIVE',
     designation: 'Driver',
@@ -203,7 +204,9 @@ describe('the verification field catalogue', () => {
     }
   });
 
-  it('admits externally only what PRD §15 and §23.14 allow', () => {
+  // `driver_name` is the owner's addition for the register search of an
+  // organisation that adds vehicles (EXT-23); no verification check carries it.
+  it('admits externally only what PRD §15, §23.14, and 12.12 allow', () => {
     expect(EXTERNAL).toEqual([
       'plate_number',
       'vehicle_category',
@@ -211,6 +214,7 @@ describe('the verification field catalogue', () => {
       'organizational_unit',
       'attached_at',
       'plate_matches_sticker',
+      'driver_name',
       'membership_status',
       'card_status',
       'designation',

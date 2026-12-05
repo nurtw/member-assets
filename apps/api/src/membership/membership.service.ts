@@ -86,6 +86,12 @@ const GUARANTOR_SELECT = {
   collateralDetails: true,
 } satisfies Prisma.GuarantorSelect;
 
+/** Who registered a member: an officer, or an outside organisation (item 77). */
+export type Registrar = Pick<ActorContext, 'requestId' | 'ipAddress'> & (
+  | { userId: string }
+  | { apiClientId: string }
+);
+
 /**
  * Membership registration (PRD §7).
  *
@@ -464,80 +470,114 @@ export class MembershipService {
     }
 
     const created = await this.prisma.$transaction(async (tx) => {
-      // Item 61 (MEM-20): the member is active the moment the registration is
-      // saved, with a number. Both are written in this transaction, so a member
-      // can never be active without a number, or hold one without a record.
-      const membershipNumber = await this.allocateMembershipNumber(tx);
-      const registeredAt = new Date();
-      const member = await tx.member.create({
-        data: {
-          status: 'ACTIVE',
-          membershipNumber,
-          ...(input.passportPhotoId ? { passportPhotoId: input.passportPhotoId } : {}),
-          ...(input.signatureId ? { signatureId: input.signatureId } : {}),
-          surname: input.applicant.surname,
-          firstName: input.applicant.firstName,
-          middleName: this.blankToNull(input.applicant.middleName),
-          organisationId: organisation.id,
-          designationId: input.assignment.designationId ?? null,
-          contact: { create: this.contactData(input.applicant) },
-          nextOfKin: { create: this.nextOfKinData(input.nextOfKin) },
-          // MEM-06: a guarantor is not compulsory.
-          guarantor: input.guarantor
-            ? { create: this.guarantorData(input.guarantor) }
-            : undefined,
-        },
-      });
-      if (input.applicant.nin) {
-        await this.identity.record(tx, member.id, input.applicant.nin);
-      }
-
-      const application = await tx.membershipApplication.create({
-        data: {
-          applicationNumber: await this.allocateApplicationNumber(tx),
-          status: 'APPROVED',
-          memberId: member.id,
-          // Who registered the member: the only record of it, since nobody
-          // reviews a registration, and the one person with a single correction.
-          createdByUserId: actor.userId,
-          reviewedByUserId: actor.userId,
-          // The membership fee is owed from here (`DuesService`).
-          reviewedAt: registeredAt,
-        },
-        select: this.summarySelect(),
-      });
-
-      await this.audit.record(
+      const { application } = await this.registerInTransaction(
+        tx,
+        input,
+        organisation.id,
         {
-          action: 'member.register',
-          subjectType: 'membership_application',
-          subjectId: application.id,
-          organisationId: organisation.id,
-          actorUserId: actor.userId,
-          // Names and status only. The audit trail records what changed, not a
-          // shadow copy of every applicant's next-of-kin details, which it would
-          // then retain for seven years (PRD §22).
-          after: {
-            applicationNumber: application.applicationNumber,
-            status: 'APPROVED',
-            memberStatus: 'ACTIVE',
-            membershipNumber,
-            memberId: member.id,
-            surname: member.surname,
-            firstName: member.firstName,
-            // That a NIN was given, never which (Requirement 7.4).
-            ninRecorded: Boolean(input.applicant.nin),
-          },
+          userId: actor.userId,
           requestId: actor.requestId,
           ipAddress: actor.ipAddress,
         },
-        tx,
       );
-
       return application;
     });
 
     return this.toSummary(created);
+  }
+
+  /**
+   * The writes of one registration, in the caller's transaction: an `ACTIVE`
+   * member with a membership number, and its `APPROVED` registration record.
+   * An officer's registration (`create`) and the driver an outside
+   * organisation adds (item 77) are written by this one method, so a member is
+   * made one way. **The caller has already checked** who may register, that the
+   * organisation is an active unit, and whatever the input names.
+   *
+   * A registration by an organisation has no officer: it records the
+   * organisation instead, so nobody holds the one-off correction.
+   */
+  async registerInTransaction(
+    tx: Prisma.TransactionClient,
+    input: CreateApplicationInput,
+    organisationId: string,
+    by: Registrar,
+  ) {
+    // Item 61 (MEM-20): the member is active the moment the registration is
+    // saved, with a number. Both are written in this transaction, so a member
+    // can never be active without a number, or hold one without a record.
+    const membershipNumber = await this.allocateMembershipNumber(tx);
+    const registeredAt = new Date();
+    const member = await tx.member.create({
+      data: {
+        status: 'ACTIVE',
+        membershipNumber,
+        ...(input.passportPhotoId ? { passportPhotoId: input.passportPhotoId } : {}),
+        ...(input.signatureId ? { signatureId: input.signatureId } : {}),
+        surname: input.applicant.surname,
+        firstName: input.applicant.firstName,
+        middleName: this.blankToNull(input.applicant.middleName),
+        organisationId,
+        designationId: input.assignment.designationId ?? null,
+        contact: { create: this.contactData(input.applicant) },
+        nextOfKin: { create: this.nextOfKinData(input.nextOfKin) },
+        // MEM-06: a guarantor is not compulsory.
+        guarantor: input.guarantor
+          ? { create: this.guarantorData(input.guarantor) }
+          : undefined,
+      },
+    });
+    if (input.applicant.nin) {
+      await this.identity.record(tx, member.id, input.applicant.nin);
+    }
+
+    const officer = 'userId' in by ? by.userId : null;
+    const organisationClient = 'apiClientId' in by ? by.apiClientId : null;
+    const application = await tx.membershipApplication.create({
+      data: {
+        applicationNumber: await this.allocateApplicationNumber(tx),
+        status: 'APPROVED',
+        memberId: member.id,
+        // Who registered the member: the only record of it, since nobody
+        // reviews a registration, and the one person with a single correction.
+        createdByUserId: officer,
+        reviewedByUserId: officer,
+        registeredByApiClientId: organisationClient,
+        // The membership fee is owed from here (`DuesService`).
+        reviewedAt: registeredAt,
+      },
+      select: this.summarySelect(),
+    });
+
+    await this.audit.record(
+      {
+        action: 'member.register',
+        subjectType: 'membership_application',
+        subjectId: application.id,
+        organisationId,
+        actorUserId: officer,
+        actorApiClientId: organisationClient,
+        // Names and status only. The audit trail records what changed, not a
+        // shadow copy of every applicant's next-of-kin details, which it would
+        // then retain for seven years (PRD §22).
+        after: {
+          applicationNumber: application.applicationNumber,
+          status: 'APPROVED',
+          memberStatus: 'ACTIVE',
+          membershipNumber,
+          memberId: member.id,
+          surname: member.surname,
+          firstName: member.firstName,
+          // That a NIN was given, never which (Requirement 7.4).
+          ninRecorded: Boolean(input.applicant.nin),
+        },
+        requestId: by.requestId,
+        ipAddress: by.ipAddress,
+      },
+      tx,
+    );
+
+    return { application, memberId: member.id };
   }
 
   /**

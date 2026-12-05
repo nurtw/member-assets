@@ -485,6 +485,121 @@ aggregate rate (§10.1).
 
 ---
 
+## 11A. Adding vehicles and drivers
+
+For an organisation the Union has given the scope `vehicle:onboard`. A vehicle you add goes
+on the Union's register with its driver, and the driver becomes a member.
+
+| Route | Does |
+|---|---|
+| `GET /api/v1/onboarding/options` | Lists the units (with branch and zone), vehicle categories, and route types |
+| `POST /api/v1/onboarding/vehicles/search` | Says whether a plate is already on the register. Body: `{ "plate_number": "ABC 123 XY" }` |
+| `POST /api/v1/onboarding/vehicles` | Adds a vehicle and its driver |
+
+Each needs your token and your own `X-Request-ID`, as every external request does (§10.1).
+
+### Always search first
+
+Search the plate before you add it.
+
+- `"result": "NOT_ON_REGISTER"`: add it.
+- `"result": "ON_REGISTER"`: do **not** add it. The answer carries the details your
+  disclosure profile permits, of `plate_number`, `vehicle_category`, `sticker_status`,
+  `organizational_unit`, `attached_at`, and `driver_name`.
+
+### Adding
+
+Collect the driver's details before you send the vehicle: both go in one request.
+
+```json
+{
+  "unit_id": "…",
+  "vehicle": {
+    "plate_number": "ABC 123 XY",
+    "vehicle_category": "…",
+    "route_type": "…",
+    "make": "Toyota",
+    "model": "Hiace",
+    "color": "White",
+    "chassis_number": "…"
+  },
+  "owner": { "name": "…", "phone": "08012345678", "address": "…" },
+  "driver": {
+    "surname": "…",
+    "first_name": "…",
+    "middle_name": "…",
+    "residential_address": "…",
+    "town_city": "…",
+    "state_of_origin": "Anambra",
+    "phone": "08012345678",
+    "nin": "12345678901"
+  },
+  "next_of_kin": { "full_name": "…", "phone": "08012345678", "address": "…" },
+  "guarantor": { "full_name": "…", "phone": "08012345678", "address": "…" }
+}
+```
+
+| Part | Required | Optional |
+|---|---|---|
+| | `unit_id`, from the options route | |
+| `vehicle` | `plate_number` | `vehicle_category` and `route_type` (codes from the options route), `make`, `model`, `color`, `chassis_number` |
+| `owner` | | `name`, `phone`, `address` |
+| `driver` | `surname`, `first_name`, `residential_address`, `state_of_origin`, `phone` | `middle_name`, `town_city`, `nin` (eleven digits) |
+| `next_of_kin` | `full_name`, `phone` | `address` |
+| `guarantor` | | If sent: `full_name`, `phone`, `address`, all three |
+
+Telephone numbers are Nigerian numbers. Photographs are not sent through the API.
+
+A success is `201`:
+
+```json
+{
+  "request_id": "…",
+  "result": "ADDED",
+  "plate_number": "ABC 123 XY",
+  "organizational_unit": "…",
+  "added_at": "2026-12-05T12:00:00.000Z"
+}
+```
+
+A driver who is already a member under the same telephone number is linked to the vehicle;
+no second membership is made. The vehicle counts in the Union's totals, and verifies, once
+the Union has attached its sticker.
+
+### When an addition is refused
+
+Nothing is written by a refused request.
+
+A plate already on the register answers `409`:
+
+```json
+{
+  "error": {
+    "code": "CONFLICT",
+    "message": "The request could not be processed.",
+    "requestId": "…",
+    "details": [
+      {
+        "field": "vehicle.plate_number",
+        "message": "Duplicate: this plate number is already on the register."
+      }
+    ]
+  }
+}
+```
+
+| Status | Meaning |
+|---|---|
+| `400` | A field is missing or wrong; `details` names it |
+| `404` | `unit_id` is not an active unit |
+| `409` with `details` naming the plate | Duplicate: the vehicle is already on the register |
+| `409` without `details` | The driver's details conflict with a record the Union holds. Contact the Union with the request id |
+| `503` | A NIN was sent and cannot be recorded at present. Send it later, or leave it out |
+
+These routes are held to the same limits as checks (§10.1).
+
+---
+
 ## 12. Data handling obligations for integrators
 
 - Responses contain only those fields the caller's disclosure profile permits. Fields are

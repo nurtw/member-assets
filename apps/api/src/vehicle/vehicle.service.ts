@@ -46,6 +46,7 @@ import { Prisma } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service.js';
 import { PermissionService } from '../auth/permission.service.js';
+import { DuplicatePlateException } from '../common/duplicate-plate.exception.js';
 import type { ActorContext } from '../organisation/organisation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { canOnVehicle } from './vehicle-reach.js';
@@ -94,6 +95,26 @@ function summarySelect() {
       select: { id: true, surname: true, firstName: true },
     },
   } satisfies Prisma.VehicleSelect;
+}
+
+/** A vehicle an outside organisation adds, already checked (item 77). */
+export interface OrganisationAddition {
+  apiClientId: string;
+  plateNumberDisplay: string;
+  branchId: string;
+  unitId: string;
+  driverMemberId: string;
+  /** Whether the driver was registered by this addition, for the audit. */
+  driverRegistered: boolean;
+  vehicleCategoryId?: string;
+  routeTypeId?: string;
+  make?: string;
+  model?: string;
+  color?: string;
+  chassisVinRestricted?: string;
+  owner?: VehicleOwnerInput;
+  requestId?: string;
+  ipAddress?: string;
 }
 
 /** What `resolveDeclaringOrganisation` resolves a branch or unit id into. */
@@ -482,6 +503,95 @@ export class VehicleService {
       }
       throw error;
     }
+  }
+
+  // --- Added by an outside organisation (item 77) --------------------------
+
+  /**
+   * Refuses a plate a record already stands for, by the rule recording uses
+   * (Requirement 9.7), with the duplicate error the organisation is owed.
+   */
+  async assertPlateNotOnRegister(
+    tx: Prisma.TransactionClient,
+    plateNumberNormalized: string,
+  ): Promise<void> {
+    const standing = await tx.vehicle.findFirst({
+      where: {
+        plateNumberNormalized,
+        status: { in: [...RECORD_BLOCKING_STATUSES] },
+      },
+      select: { id: true },
+    });
+    if (standing) {
+      throw new DuplicatePlateException();
+    }
+  }
+
+  /**
+   * A vehicle an outside organisation adds (`QUESTIONS.md` EXT-23): **active
+   * and declared at once**, in a unit, with its driver. It takes no declaration
+   * turn (item 76), since it is declared already, and counts once a sticker is
+   * attached, as every vehicle. The caller has checked the scope, the unit, and
+   * the names, and that the plate is not on the register.
+   */
+  async addForOrganisationInTransaction(
+    tx: Prisma.TransactionClient,
+    add: OrganisationAddition,
+  ): Promise<void> {
+    const plateNumberNormalized = normalizePlateNumber(add.plateNumberDisplay);
+    let vehicle: { id: string };
+    try {
+      vehicle = await tx.vehicle.create({
+        data: {
+          ...this.descriptiveFields(add),
+          plateNumberNormalized,
+          plateNumberDisplay: add.plateNumberDisplay,
+          routeTypeId: add.routeTypeId ?? null,
+          declaredByMemberId: add.driverMemberId,
+          branchId: add.branchId,
+          unitId: add.unitId,
+          status: 'ACTIVE',
+          declaredAt: new Date(),
+          addedByApiClientId: add.apiClientId,
+          ...(add.owner
+            ? { owner: { create: this.ownerColumns(add.owner) } }
+            : {}),
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      // Declared by an officer in the moment since the check.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new DuplicatePlateException();
+      }
+      throw error;
+    }
+    await this.recordRouteType(tx, vehicle.id, add.routeTypeId, null);
+    await this.audit.record(
+      {
+        action: 'vehicle.declare',
+        subjectType: 'vehicle',
+        subjectId: vehicle.id,
+        organisationId: add.unitId,
+        actorApiClientId: add.apiClientId,
+        // No owner detail or chassis number: that they were given, at most.
+        after: {
+          plateNumberNormalized,
+          status: 'ACTIVE',
+          by: 'ORGANISATION',
+          routeTypeId: add.routeTypeId ?? null,
+          memberId: add.driverMemberId,
+          driverRegistered: add.driverRegistered,
+          ownerRecorded: add.owner !== undefined,
+        },
+        requestId: add.requestId,
+        ipAddress: add.ipAddress,
+      },
+      tx,
+    );
   }
 
   // --- Declaration -------------------------------------------------------------

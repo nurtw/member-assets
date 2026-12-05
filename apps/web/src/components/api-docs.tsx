@@ -61,11 +61,52 @@ const SECTIONS = [
   ["endpoints", "Endpoints"],
   ["answers", "Answers"],
   ["totals", "Vehicle totals"],
+  ["adding", "Adding vehicles"],
   ["errors", "Errors"],
   ["limits", "Limits and pauses"],
   ["obligations", "Your obligations"],
   ["versioning", "Versioning"],
 ] as const;
+
+const ADD_EXAMPLE = `{
+  "unit_id": "…",
+  "vehicle": {
+    "plate_number": "ABC 123 XY",
+    "vehicle_category": "…",
+    "route_type": "…",
+    "make": "Toyota",
+    "model": "Hiace",
+    "color": "White",
+    "chassis_number": "…"
+  },
+  "owner": { "name": "…", "phone": "08012345678", "address": "…" },
+  "driver": {
+    "surname": "…",
+    "first_name": "…",
+    "middle_name": "…",
+    "residential_address": "…",
+    "town_city": "…",
+    "state_of_origin": "Anambra",
+    "phone": "08012345678",
+    "nin": "12345678901"
+  },
+  "next_of_kin": { "full_name": "…", "phone": "08012345678", "address": "…" },
+  "guarantor": { "full_name": "…", "phone": "08012345678", "address": "…" }
+}`;
+
+const DUPLICATE_EXAMPLE = `{
+  "error": {
+    "code": "CONFLICT",
+    "message": "The request could not be processed.",
+    "requestId": "…",
+    "details": [
+      {
+        "field": "vehicle.plate_number",
+        "message": "Duplicate: this plate number is already on the register."
+      }
+    ]
+  }
+}`;
 
 const MATCH_EXAMPLE = `{
   "request_id": "8f3e0d9e-7f5c-4e0c-a4b1-5b9a0fcb6b5e",
@@ -462,6 +503,64 @@ export function ApiDocs({
                 cannot be subtracted to recover a small one.
               </p>
               <CodeBlock label="A filtered total" code={TOTAL_EXAMPLE} />
+            </DocSection>
+
+            <DocSection id="adding" title="Adding vehicles">
+              <p>
+                For an organisation given the scope{" "}
+                <InlineCode>vehicle:onboard</InlineCode>. A vehicle you add goes
+                on the Union&apos;s register with its driver, and the driver
+                becomes a member.
+              </p>
+              <ol className="grid gap-3">
+                <Step n={1} title="Read the options">
+                  <InlineCode>GET /api/v1/onboarding/options</InlineCode> lists
+                  the units, vehicle categories, and route types. An addition
+                  names its unit by <InlineCode>unit_id</InlineCode>.
+                </Step>
+                <Step n={2} title="Search the plate first">
+                  <InlineCode>
+                    POST /api/v1/onboarding/vehicles/search
+                  </InlineCode>
+                  . On <InlineCode>ON_REGISTER</InlineCode>, do not add it: the
+                  answer carries what your disclosure profile permits. On{" "}
+                  <InlineCode>NOT_ON_REGISTER</InlineCode>, add it.
+                </Step>
+                <Step n={3} title="Collect the driver, then add">
+                  <InlineCode>POST /api/v1/onboarding/vehicles</InlineCode>{" "}
+                  takes the vehicle and its driver in one request. A driver
+                  already a member under the same telephone number is linked
+                  instead of registered again.
+                </Step>
+              </ol>
+              <CodeBlock label="Adding a vehicle" code={ADD_EXAMPLE} />
+              <p>
+                Required: <InlineCode>unit_id</InlineCode>; the vehicle&apos;s{" "}
+                <InlineCode>plate_number</InlineCode>; the driver&apos;s{" "}
+                <InlineCode>surname</InlineCode>,{" "}
+                <InlineCode>first_name</InlineCode>,{" "}
+                <InlineCode>residential_address</InlineCode>,{" "}
+                <InlineCode>state_of_origin</InlineCode>, and{" "}
+                <InlineCode>phone</InlineCode>; and the next of kin&apos;s{" "}
+                <InlineCode>full_name</InlineCode> and{" "}
+                <InlineCode>phone</InlineCode>. Everything else may be left out.
+                A guarantor, if sent, needs a name, telephone, and address.
+                Photographs are not sent through the API.
+              </p>
+              <p>
+                A success is <InlineCode>201</InlineCode> with{" "}
+                <InlineCode>&quot;result&quot;: &quot;ADDED&quot;</InlineCode>.
+                The vehicle counts and verifies once the Union has attached its
+                sticker. A refused request writes nothing.{" "}
+                <InlineCode>404</InlineCode> means the unit is not an active
+                unit. A <InlineCode>409</InlineCode> without{" "}
+                <InlineCode>details</InlineCode> means the driver&apos;s details
+                conflict with a record the Union holds.
+              </p>
+              <CodeBlock
+                label="A duplicate plate (409)"
+                code={DUPLICATE_EXAMPLE}
+              />
             </DocSection>
 
             <DocSection id="errors" title="Errors">

@@ -24,9 +24,13 @@ import {
   encodeQrPayload,
   generateIdentifier,
   requiredOnboardingFeeType,
+  statusOnDeclaring,
   stickerOrigin,
   stickerStockStanding,
+  takesTurn,
+  turnDeclares,
   type AttachmentRefusalReason,
+  type DeclarationStatus,
   type LegacyBarcodeReading,
   type OnboardingFeeTypeCode,
   type QrVerificationResult,
@@ -342,6 +346,10 @@ export class StickerService {
           },
           tx,
         );
+        // Item 76 (VEH-49): a vehicle not yet declared takes a turn at its
+        // first sticker, and every other turn declares it. In this
+        // transaction, so the turn and the attachment stand or fall together.
+        await this.takeDeclarationTurn(tx, vehicle, sticker.id);
         // Requirement 9A.6 — onboarding produces the vehicle letter, in this
         // same transaction: no attachment without its letter, no letter
         // without its attachment.
@@ -367,6 +375,108 @@ export class StickerService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Item 76 (`QUESTIONS.md` VEH-49, PRD Requirement 9.16): the vehicle's turn
+   * in the one count kept for the whole System, if it takes one.
+   *
+   * Everything is read inside the attachment's transaction. The turn is one
+   * atomic `UPDATE … RETURNING` on the single `declaration_turn` row, which
+   * also holds that row until the attachment commits, so two attachments never
+   * share a turn. A declaring turn sets `declaredAt` only if the vehicle is
+   * still undeclared, and is audited as `vehicle.declare` with no officer.
+   * Nothing sent to the attacher says which way it went (VEH-43).
+   */
+  private async takeDeclarationTurn(
+    tx: Prisma.TransactionClient,
+    vehicle: {
+      id: string;
+      plateNumberNormalized: string;
+      branchId: string | null;
+      unitId: string | null;
+    },
+    stickerId: string,
+  ): Promise<void> {
+    const current = await tx.vehicle.findUniqueOrThrow({
+      where: { id: vehicle.id },
+      select: { status: true, declaredAt: true },
+    });
+    const earlier = await tx.sticker.findFirst({
+      where: {
+        vehicleId: vehicle.id,
+        attachedAt: { not: null },
+        id: { not: stickerId },
+      },
+      select: { id: true },
+    });
+    const activeElsewhere = await tx.vehicle.findFirst({
+      where: {
+        plateNumberNormalized: vehicle.plateNumberNormalized,
+        status: 'ACTIVE',
+        id: { not: vehicle.id },
+      },
+      select: { id: true },
+    });
+    const from = current.status as DeclarationStatus;
+    if (
+      !takesTurn({
+        declared: current.declaredAt !== null,
+        status: from,
+        firstAttachment: earlier === null,
+        plateActiveElsewhere: activeElsewhere !== null,
+      })
+    ) {
+      return;
+    }
+
+    const [row] = await tx.$queryRaw<{ taken: bigint }[]>`
+      UPDATE declaration_turn SET taken = taken + 1, updated_at = now()
+      WHERE id = 1
+      RETURNING taken`;
+    if (!row) {
+      // The migration creates the row. Without it there is no count to keep,
+      // and guessing one would break the alternation for good.
+      throw new Error('The declaration turn row is missing.');
+    }
+    const turn = Number(row.taken);
+    const organisationId = vehicle.unitId ?? vehicle.branchId;
+
+    if (!turnDeclares(turn)) {
+      await this.audit.record(
+        {
+          action: 'vehicle.declaration_turn',
+          subjectType: 'vehicle',
+          subjectId: vehicle.id,
+          organisationId,
+          after: { turn, declared: false, stickerId },
+        },
+        tx,
+      );
+      return;
+    }
+
+    const to = statusOnDeclaring(from);
+    const { count } = await tx.vehicle.updateMany({
+      where: { id: vehicle.id, declaredAt: null, status: from },
+      data: { declaredAt: new Date(), status: to },
+    });
+    await this.audit.record(
+      {
+        action: 'vehicle.declare',
+        subjectType: 'vehicle',
+        subjectId: vehicle.id,
+        organisationId,
+        before: { status: from },
+        after:
+          count === 1
+            ? { status: to, by: 'TURN', turn, stickerId }
+            : // Declared by hand in the moment between the read and the write:
+              // the turn is spent and the vehicle keeps that declaration.
+              { by: 'TURN', turn, stickerId, alreadyDeclared: true },
+      },
+      tx,
+    );
   }
 
   /**

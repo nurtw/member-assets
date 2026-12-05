@@ -4,9 +4,9 @@
 
 **Owner:** National Union of Road Transport Workers — Anambra State Council
 **Status:** Approved for implementation. All determinations are recorded at §23. Revisions
-1.2 to 1.23 (§2.3) are approved by the project owner (`QUESTIONS.md` PAY-09).
-**Document version:** 1.23
-**Last revised:** 28 November 2026
+1.2 to 1.24 (§2.3) are approved by the project owner (`QUESTIONS.md` PAY-09).
+**Document version:** 1.24
+**Last revised:** 3 December 2026
 
 ---
 
@@ -92,6 +92,7 @@ of this document approved by the Union, not a plan-level decision.
 | 1.9 | 5 October 2026 | Outside organisations may apply for themselves through a portal, and see their usage and manage their own tokens; approval is unchanged. Withdrawal for cause is immediate, otherwise on 30 days' notice. Production only; no holder's name outside; one pilot after go-live. The second factor is a go-live gate; no parallel running; the go-live date waits on named gates (§23.27). The dedicated-account percentage is Paystack's fee plus 0.5 per cent. Payment is offered wherever a vehicle is checked, and through a personal pay link that never says what is owed. See §23.10, §23.22–§23.27, Requirements 12.11, 27.7 and 27.8. | The project owner (`QUESTIONS.md` EXT-05, EXT-08, EXT-12, EXT-13, EXT-17, EXT-20, GOV-11, GOV-18, PAY-11, PAY-20, PAY-21), 5 October 2026. |
 | 1.10 | 5 October 2026 | The API administrator may invite a named organisation by a personal link that opens the application form addressed to it. A link is used once, expires, and may be withdrawn; the application it produces is confirmed and decided as any other. See §23.23 and Requirement 12.11. | The project owner (`QUESTIONS.md` EXT-21), 5 October 2026. |
 | 1.11 | 5 October 2026 | A vehicle without a sticker says so on its page each time it is opened, and adding a vehicle ends on a prompt to buy and attach its sticker, which may be closed. While new NURTW stickers are not issued, a vehicle the register holds no barcode for is told so, and nothing is charged. See Requirement 9A.7. | The project owner (`QUESTIONS.md` VEH-30), 5 October 2026. |
+| 1.24 | 3 December 2026 | **Every other vehicle is declared as it is onboarded**: one count for the whole System, the first declared, taken when a vehicle not yet declared has its first sticker attached; the super administrator declares from the rest by hand, which takes no turn (Requirement 9.16, amending 9.5 and 9.7). **An approved outside organisation may add vehicles and their drivers** through the API under its own scope, `vehicle:onboard`: it searches the register by plate first, picks the unit from a list the API gives, and sends the driver's details as an officer would; the driver is registered as a member or linked by telephone, and the vehicle is declared at once and counts as onboarded once a sticker is attached. Its search may disclose the linked driver's name to a profile that names `driver_name` (Requirement 12.12). | The project owner's voice note of 2 December 2026, answered question by question (`QUESTIONS.md` VEH-49, EXT-23). |
 | 1.23 | 28 November 2026 | Recording a vehicle checks the plate first, as registration does; an **imported vehicle is reached by any holder of `vehicle.record` wherever it sits**, by its plate, filled in with every recorded detail (the chassis number included), completed as the officer's one edit, given a unit of its own branch if it has none, linked to a driver, and given its sticker; it is never listed outside the officer's area, and each reach outside it is audited (Requirements 9.10, 9.11). The field enumerator's own work adds the stickers they assigned, imported register and new stock, replacements included; each officer's work can be read for any range since the start, with each officer's share and the records behind the counts (Requirement 9.14). | The project owner's voice note of 28 November 2026, answered question by question (`QUESTIONS.md` VEH-48, GOV-28, GOV-29). |
 | 1.22 | 26 November 2026 | Registration's vehicle step checks the plate first, and offers to link the member to a vehicle already on record in the officer's area with no driver (Requirement 9.10). An officer who records vehicles may link a member as driver to a vehicle in their area that has none, imported or not, as an act apart from the one edit; the Field enumerator role reads members (Requirement 9.11). The super administrator has a list of every onboarded vehicle, with each sticker's origin (Requirement 9.15; amends GOV-21 for that list). An executive dashboard shows the Union's Chairman exactly the vehicle figures given to the Ministry of Transport (§13). | The project owner's voice notes of 26 November 2026 (`QUESTIONS.md` VEH-45 to VEH-47, GOV-27). |
 | 1.21 | 21 November 2026 | The dashboards count **vehicles onboarded**, and a vehicle is onboarded once a sticker is attached, whether it is a legacy vehicle or a new one; the officer who attached its first sticker onboarded it. Every count leads with the total and gives the legacy and new split beneath. The field enumerator sees their own vehicles onboarded and members registered since their account was made, and for a day they choose; nothing about declaring. Administrators see the area's vehicles onboarded, those with no driver linked, the members registered, and each officer's work for the day. The onboarding report no longer counts declaring. Requirement 9.14 amended (GOV-26). | The project owner's voice notes of 18 November 2026 (`QUESTIONS.md` GOV-26). |
@@ -486,6 +487,15 @@ Each row says whether its sticker is from the "Imported register" or "New stock"
 name; this amends GOV-21 for that list alone. Ticked rows are declared by Requirement 9.12;
 a driver is linked or changed on the vehicle's own page.
 
+**Requirement 9.16 — every other vehicle declared** *(revision 1.24, VEH-49, roadmap item
+76)*. When a vehicle that is not declared has its **first** sticker attached, it takes a turn
+in one count kept for the whole System: the first turn declares it, the second keeps it on
+record, and so on. A vehicle already declared takes no turn, and nor does a replacement
+sticker or a vehicle that is retired or archived. Declaring by hand (Requirement 9.12) takes
+no turn and is unchanged. A declaration by turn is made by the System, audited as a
+declaration with no officer, and shown only where any declaration is (VEH-43). This amends
+Requirements 9.5 and 9.7, under which only an officer declared.
+
 ---
 
 ## 9A. Vehicle onboarding *(revision 1.2)*
@@ -735,6 +745,26 @@ itself, through a portal of its own, and sign in there (EXT-20).
 - The API administrator may invite a named organisation by a personal link that opens the
   form addressed to it *(revision 1.10, EXT-21)*. The link is used once, expires, and may
   be withdrawn. The application it produces is confirmed and decided as any other.
+
+**Requirement 12.12 — adding vehicles from outside** *(revision 1.24, EXT-23, roadmap item
+77)*. An approved organisation holding the scope `vehicle:onboard` (the Ministry of Transport)
+may add a vehicle and its driver to the Union's register.
+
+- It reads the active units, each with its branch, and the vehicle categories, and **searches
+  by plate first**. The search answers whether the plate is on the register at all, by the
+  same rule that refuses a duplicate, and on a match carries the fields its profile permits of
+  `plate_number`, `vehicle_category`, `sticker_status`, `organizational_unit`, `attached_at`,
+  and `driver_name` (the linked member's name, the one external field naming a person). It
+  never says whether a vehicle is declared.
+- To add, it names a unit and sends the plate (the vehicle's other details optional) and the
+  driver's details as an officer's registration requires them. A plate already on the
+  register is refused as a duplicate, and nothing is written.
+- The driver is linked to an active member holding the same telephone number, if exactly one
+  does; otherwise registered as a new member of that unit. The organisation is not told which.
+- The vehicle is **declared at once** and placed in the unit. It verifies and counts in a total
+  only once an officer attaches its sticker, as every vehicle (Requirement 9.14, GOV-26).
+- Each addition is audited with the organisation as the actor, and the vehicle and the
+  registration record which organisation added them.
 
 ---
 

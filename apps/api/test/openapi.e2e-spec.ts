@@ -338,6 +338,10 @@ describe('API reference (e2e)', () => {
         'GET /api/v1/aggregates/vehicles',
         'GET /api/v1/aggregates/vehicles/total',
         'GET /api/v1/metadata/organisation',
+        // Item 77: adding vehicles from outside, under `vehicle:onboard`.
+        'GET /api/v1/onboarding/options',
+        'POST /api/v1/onboarding/vehicles',
+        'POST /api/v1/onboarding/vehicles/search',
         'POST /api/v1/verification/membership',
         'POST /api/v1/verification/sticker/qr',
         'POST /api/v1/verification/vehicle/combined',

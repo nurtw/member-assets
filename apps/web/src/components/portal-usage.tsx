@@ -35,6 +35,20 @@ const CLASSES = Object.keys(
   PORTAL_USAGE_LABELS,
 ) as (keyof typeof PORTAL_USAGE_LABELS)[];
 
+/**
+ * Classes most organisations never have: searches and additions are only those
+ * of one that adds vehicles (item 77). Shown once there is something in them.
+ */
+const ONLY_WHEN_USED: ReadonlySet<string> = new Set([
+  "SEARCH",
+  "ADDED",
+  "OTHER",
+]);
+
+function classesShown(used: (name: (typeof CLASSES)[number]) => boolean) {
+  return CLASSES.filter((name) => !ONLY_WHEN_USED.has(name) || used(name));
+}
+
 function count(value: number): string {
   return value.toLocaleString("en-NG");
 }
@@ -324,6 +338,9 @@ function DailyChart({ days }: { days: PortalUsageDay[] }) {
 
 function DailyTable({ days }: { days: PortalUsageDay[] }) {
   const newestFirst = [...days].reverse();
+  const columns = classesShown((name) =>
+    days.some((day) => day.byClass[name] > 0),
+  );
   return (
     <div className="max-h-80 overflow-auto rounded-md border border-line">
       <table className="w-full text-left text-sm">
@@ -336,7 +353,7 @@ function DailyTable({ days }: { days: PortalUsageDay[] }) {
             <th scope="col" className="px-3 py-2 text-right font-medium">
               Requests
             </th>
-            {CLASSES.map((usage) => (
+            {columns.map((usage) => (
               <th
                 key={usage}
                 scope="col"
@@ -359,7 +376,7 @@ function DailyTable({ days }: { days: PortalUsageDay[] }) {
               <td className="px-3 py-1.5 text-right font-medium tabular-nums">
                 {count(day.total)}
               </td>
-              {CLASSES.map((usage) => (
+              {columns.map((usage) => (
                 <td
                   key={usage}
                   className="px-3 py-1.5 text-right tabular-nums text-muted-foreground"
@@ -377,6 +394,7 @@ function DailyTable({ days }: { days: PortalUsageDay[] }) {
 
 const EXPLAINED: Partial<Record<keyof typeof PORTAL_USAGE_LABELS, string>> = {
   NO_MATCH: "No matching record under the criteria sent.",
+  SEARCH: "Plates searched on the register before adding. Not verifications.",
   LIMITED:
     "Over a rate limit or the daily quota, or while requests were paused. These are not counted against your quota.",
   REFUSED:
@@ -387,9 +405,7 @@ const EXPLAINED: Partial<Record<keyof typeof PORTAL_USAGE_LABELS, string>> = {
 
 /** What the period's requests came to. A handful of classes: a table. */
 function Breakdown({ usage }: { usage: PortalUsage }) {
-  const rows = CLASSES.filter(
-    (name) => name !== "OTHER" || usage.totals.OTHER > 0,
-  );
+  const rows = classesShown((name) => usage.totals[name] > 0);
   return (
     <table className="w-full text-left text-sm">
       <caption className="pb-2 text-left text-sm font-medium">

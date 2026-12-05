@@ -456,3 +456,13 @@ export {
 } from './notifications.js';
 
 export { FORWARDING_KEY_HEADER, VISITOR_ADDRESS_HEADER } from './forwarding.js';
+
+export {
+  externalOnboardingSearchSchema,
+  externalOnboardingVehicleSchema,
+  type ExternalOnboardingSearchInput,
+  type ExternalOnboardingVehicleInput,
+  type OnboardingAddedResponse,
+  type OnboardingOptionsResponse,
+  type OnboardingSearchResponse,
+} from './onboarding.js';

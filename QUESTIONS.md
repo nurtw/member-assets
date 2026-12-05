@@ -2,8 +2,8 @@
 
 ## NURTW Membership and Vehicle Verification System
 
-**Document version:** 1.29
-**Last revised:** 28 November 2026
+**Document version:** 1.30
+**Last revised:** 3 December 2026
 
 ---
 
@@ -49,12 +49,12 @@ thing a year later.
 | Structure and master data (ORG) | 6 | 2 | — | 8 |
 | Membership and registration (MEM) | 13 | 7 | — | 20 |
 | Cards (CARD) | 5 | 5 | — | 10 |
-| Vehicles and stickers (VEH) | 38 | 8 | 1 | 47 |
+| Vehicles and stickers (VEH) | 40 | 8 | 1 | 49 |
 | Legacy migration (MIG) | 6 | 2 | — | 8 |
-| External organisations (EXT) | 19 | 3 | — | 22 |
+| External organisations (EXT) | 20 | 3 | — | 23 |
 | Payments (PAY) | 27 | 0 | — | 27 |
-| Governance and go-live (GOV) | 16 | 9 | 2 | 27 |
-| **Total** | **130** | **36** | **3** | **169** |
+| Governance and go-live (GOV) | 18 | 9 | 2 | 29 |
+| **Total** | **135** | **36** | **3** | **174** |
 
 ### Blocking production use right now
 
@@ -1512,6 +1512,35 @@ administrator".
 **Answered on.** 28 November 2026. **Answered by.** Project owner, question by question.
 **Recorded at.** PRD revision 1.23, Requirements 9.10 and 9.11; roadmap item 73.
 
+### VEH-49 · Every other vehicle declared as it is onboarded ✅
+
+**Question.** (The project owner's voice note, 2 December 2026.) Of the vehicles onboarded
+through the NURTW platform, "every other vehicle is being declared": one declared, the next
+kept on record, the next declared, and so on. About half are then declared without waiting
+for the super administrator, who declares from the rest at their own pace. The declaration
+stays visible to the super administrator alone (VEH-43). The two speakers on the note
+disagreed on which comes first.
+
+1. **Which comes first**, a declared vehicle or one kept on record?
+2. **One count or many?** A single count for the whole System, or each officer's own?
+3. **At which moment** is a vehicle's turn taken: when it is added, or when it is onboarded?
+4. **Declaring by hand.** Does a vehicle the super administrator declares change the turns?
+
+**Recommended.** (1) The first is declared. (2) One count for the whole System: exactly half
+are declared whoever onboards them, and no officer's own run of vehicles shows which were.
+(3) When it is onboarded, that is when its first sticker is attached (GOV-26), so imported
+vehicles take turns as they are onboarded, and the turns follow what the Ministry's total
+counts. (4) No: the turns count only the vehicles they decide.
+
+**Answer.** As recommended, all four. A vehicle takes a turn when its **first** sticker is
+attached and it is not already declared. A vehicle already declared (by hand, or added by the
+Ministry under EXT-23) takes none, and nor does a replacement sticker. Nothing on any screen
+but the super administrator's says which way a turn went. This amends Requirement 9.7 and
+VEH-43: the System now declares by this rule, and declaring by hand stays the super
+administrator's alone.
+**Answered on.** 3 December 2026. **Answered by.** Project owner, question by question.
+**Recorded at.** PRD revision 1.24, Requirement 9.16; roadmap item 76.
+
 ---
 
 ## 8. Open — legacy migration (item 09)
@@ -1892,6 +1921,45 @@ external answer mentions declaring, and the total counts vehicles declared and o
 
 **Answer.** _Outstanding._ Waiting for the Ministry's letter.
 **Answered on.** — **Answered by.** — **Recorded at.** —
+
+### EXT-23 · The Ministry adds vehicles and drivers through the API ✅
+
+**Question.** (The project owner's voice note, 2 December 2026.) The Ministry of Transport's
+platform is to add vehicles to the Union's register itself, through the API. Its process
+takes the vehicle first and then the driver. The driver becomes a member, and a vehicle the
+Ministry adds is **always declared**. The Ministry is to search for the plate first: if the
+vehicle is there it is shown, and only if it is not is it added. Adding a plate already on the
+register answers a duplicate error. The documentation is to tell the Ministry to search first
+and to collect the driver's details. (The Ministry applied for access through the portal on
+1 December 2026; it is approved as any other, Requirement 12.11.)
+
+1. **Where it sits.** Every vehicle and member belongs to a branch or unit, which the Ministry
+   does not know. A member must be in a unit, and no route moves a member between units.
+2. **The same driver.** What if the driver is already a member?
+3. **Onboarded?** Today a vehicle counts as onboarded, verifies, and is in the Ministry's
+   total only once a sticker is attached (GOV-26, item 57).
+4. **What the search shows** when the vehicle is there.
+5. **The driver's details** the Ministry must send.
+
+**Recommended.** (1) The Ministry picks the unit from a list the API gives; the branch follows
+from it. (2) Match on the telephone number and link an active member who has it; otherwise
+register a new one; the Ministry is not told which. (3) The same rule: the vehicle is on the
+register and declared, and verifies and counts once an officer attaches its sticker. (4) The
+current verification answer under the Ministry's profile, no owner or driver details. (5) What
+an officer must fill in today.
+
+**Answer.** As recommended, except (4): the search also shows **the linked driver's name**.
+The owner chose this knowing it widens what an outside organisation sees. It is a new field
+in the disclosure catalogue, `driver_name`, given only to an organisation whose profile names
+it, and only by the search.
+
+The plate check (item 57) matches only a vehicle with an active sticker, so it cannot be the
+search: a vehicle on record without one would be "not found" and then refused as a duplicate.
+The search is a route of its own, answering whether the plate is on the register at all, by
+the same rule as the duplicate error. It tells the Ministry whether any plate is on the
+register; the duplicate error would tell it the same.
+**Answered on.** 3 December 2026. **Answered by.** Project owner, question by question.
+**Recorded at.** PRD revision 1.24, Requirement 12.12; roadmap item 77.
 
 ---
 
@@ -3046,6 +3114,7 @@ recorded in `HANDOFF.md` and referred back rather than resolved in the plan.
 
 | Date | Change |
 |---|---|
+| 3 December 2026 | The owner's voice note of 2 December 2026 opened and answered **VEH-49** (every other vehicle declared as it is onboarded, one count for the whole System, the first declared) and **EXT-23** (the Ministry of Transport adds vehicles and their drivers through the API, always declared; it picks the unit, an existing member is linked by telephone, and its search also shows the driver's name). Roadmap items 76 and 77. Totals: 135 answered, 36 awaiting, 3 deferred. |
 | 28 November 2026 | The owner's voice note of 28 November 2026 opened and answered **VEH-48** (adding a vehicle: the plate first, and an imported record filled in, completed, and onboarded by any enumerator wherever it sits), **GOV-28** (the enumerator's stickers assigned), and **GOV-29** (each officer's work from the start to date). The owner departed from the recommendation on four parts of VEH-48. Roadmap items 73 to 75 are planned. Totals: 133 answered, 36 awaiting, 3 deferred. |
 | 26 November 2026 (answers) | The owner accepted the recommendations on **VEH-45**, **VEH-46**, **VEH-47**, and **GOV-27** (the member count on GOV-27 waits on EXT-22). PRD revision 1.22. Totals: 130 answered, 36 awaiting, 3 deferred. |
 | 26 November 2026 | The owner's voice notes of 26 November 2026 opened **VEH-45** (finding a plate already on record while registering), **VEH-46** (an enumerator linking a driver to an imported vehicle; amends VEH-40), **VEH-47** (the super administrator's list of onboarded vehicles, with the sticker's origin; would amend GOV-21 again), **GOV-27** (the executive dashboard, the same as the Ministry's), and **EXT-22** (the Ministry of Transport's access, waiting for its letter). Roadmap items 69 to 72 are planned. Totals: 126 answered, 40 awaiting, 3 deferred. |
